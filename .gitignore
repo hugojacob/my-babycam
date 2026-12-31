@@ -1,0 +1,38 @@
+# Gradle & build outputs (root and all submodules)
+.gradle/
+.kotlin/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local IDE & SDK configuration
+local.properties
+*.iml
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+.idea/deploymentTargetSelector.xml
+.idea/misc.xml
+.idea/gradle.xml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys & local secrets (never commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# OS & misc temporary files
+.DS_Store
+*.hprof
+*.log
+__pycache__/
+*.pyc

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">BabyCam</string>
+    <string name="notification_listener_label">BabyCam Tapo Alert Listener</string>
+    <string name="channel_monitor_name">Background Camera Monitoring</string>
+    <string name="channel_monitor_description">Persistent silent notification while monitoring local cameras for baby cry and ONVIF motion alerts.</string>
+    <string name="channel_wake_name">Baby Alert Screen Wake</string>
+    <string name="channel_wake_description">Silent high-priority channel used only to wake the screen for scheduled baby alerts.</string>
+    <string name="monitor_notification_title">BabyCam monitoring active</string>
+    <string name="monitor_notification_text">Listening locally for scheduled baby cry &amp; motion alerts</string>
+    <string name="wake_notification_title">Baby Alert: %1$s</string>
+    <string name="wake_notification_text">Opening live camera view</string>
+</resources>

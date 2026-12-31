@@ -1,0 +1,142 @@
+services:
+  # ---------------------------------------------------------------------------
+  # 1. Default Unit, Robolectric, Roborazzi, Lint, JaCoCo & Debug/Release APKs
+  #    Usage: docker compose -f docker/docker-compose.yml run --rm test-runner
+  # ---------------------------------------------------------------------------
+  test-runner:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test-runner
+    image: babycam-test-runner:local
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+      - babycam_gradle_cache:/root/.gradle
+    environment:
+      - BABYCAM_RELEASE_STORE_FILE
+      - BABYCAM_RELEASE_STORE_PASSWORD
+      - BABYCAM_RELEASE_KEY_ALIAS
+      - BABYCAM_RELEASE_KEY_PASSWORD
+
+  # ---------------------------------------------------------------------------
+  # 2. Standalone Mock Cameras (macOS Hybrid & Physical Pixel 3 LAN Testing)
+  #    Usage: docker compose -f docker/docker-compose.yml up mock-cameras
+  # ---------------------------------------------------------------------------
+  mock-cameras:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: mock-cameras
+    image: babycam-mock-cameras:local
+    profiles: ["mock", "e2e-macos"]
+    ports:
+      - "127.0.0.1:8088:8088"
+      - "127.0.0.1:8554:8554"
+    environment:
+      MOCK_ONVIF_PORT: "8088"
+      MOCK_ONVIF_RTSP_PORT: "8554"
+      MOCK_ONVIF_ADVERTISED_HOST: "${MOCK_ONVIF_ADVERTISED_HOST:-10.0.2.2}"
+      MOCK_ONVIF_RTSP_HOST: "${MOCK_ONVIF_RTSP_HOST:-10.0.2.2}"
+
+  # ---------------------------------------------------------------------------
+  # 3. Profile: e2e-macos (Dockerized mock-cameras + test-runner -> native macOS AVD)
+  #    Prereq: Boot Medium_Phone_API_36.1 natively on macOS first.
+  #    Usage: docker compose -f docker/docker-compose.yml --profile e2e-macos run --rm e2e-runner-macos
+  # ---------------------------------------------------------------------------
+  e2e-runner-macos:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test-runner
+    image: babycam-test-runner:local
+    profiles: ["e2e-macos"]
+    working_dir: /workspace
+    depends_on:
+      mock-cameras:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ..:/workspace
+      - babycam_gradle_cache:/root/.gradle
+    environment:
+      EXTERNAL_MOCK_CAMERAS: "1"
+      EXTERNAL_EMULATOR: "1"
+      MOCK_ONVIF_HOST: "mock-cameras"
+      MOCK_ONVIF_PORT: "8088"
+      MOCK_ONVIF_RTSP_PORT: "8554"
+      ADB_CONNECT_TARGET: "${ADB_CONNECT_TARGET:-host.docker.internal:5555}"
+    command: ["/workspace/tools/e2e/run_e2e_emulator.sh"]
+
+  # ---------------------------------------------------------------------------
+  # 4. Profile: e2e-kvm (Option A — 100% Dockerized Linux /dev/kvm & GitHub Actions CI)
+  #    emulator-kvm, mock-cameras-kvm, and e2e-runner-kvm share the emulator's
+  #    network namespace so 10.0.2.2:8088, 10.0.2.2:8554, and ADB (:5037) work
+  #    natively with zero IP rewrites or ddmlib remote-host issues.
+  #
+  #    Usage:
+  #      docker compose -f docker/docker-compose.yml --profile e2e-kvm up \
+  #        --abort-on-container-exit --exit-code-from e2e-runner-kvm
+  # ---------------------------------------------------------------------------
+  emulator-kvm:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: emulator-kvm
+      args:
+        EMULATOR_ABI: "${EMULATOR_ABI:-x86_64}"
+    image: babycam-emulator-kvm:local
+    profiles: ["e2e-kvm"]
+    devices:
+      - "/dev/kvm:/dev/kvm"
+    shm_size: "2gb"
+    environment:
+      AVD_NAME: "BabyCam_API_36"
+      EMULATOR_RAM_MB: "${EMULATOR_RAM_MB:-4096}"
+      EMULATOR_CORES: "${EMULATOR_CORES:-4}"
+
+  mock-cameras-kvm:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: mock-cameras
+    image: babycam-mock-cameras:local
+    profiles: ["e2e-kvm"]
+    network_mode: "service:emulator-kvm"
+    depends_on:
+      emulator-kvm:
+        condition: service_healthy
+    environment:
+      MOCK_ONVIF_PORT: "8088"
+      MOCK_ONVIF_RTSP_PORT: "8554"
+      MOCK_ONVIF_ADVERTISED_HOST: "10.0.2.2"
+      MOCK_ONVIF_RTSP_HOST: "10.0.2.2"
+
+  e2e-runner-kvm:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test-runner
+    image: babycam-test-runner:local
+    profiles: ["e2e-kvm"]
+    network_mode: "service:emulator-kvm"
+    working_dir: /workspace
+    depends_on:
+      emulator-kvm:
+        condition: service_healthy
+      mock-cameras-kvm:
+        condition: service_healthy
+    volumes:
+      - ..:/workspace
+      - babycam_gradle_cache:/root/.gradle
+    environment:
+      EXTERNAL_MOCK_CAMERAS: "1"
+      EXTERNAL_EMULATOR: "1"
+      MOCK_ONVIF_HOST: "127.0.0.1"
+      MOCK_ONVIF_PORT: "8088"
+      MOCK_ONVIF_RTSP_PORT: "8554"
+    command: ["/workspace/tools/e2e/run_e2e_emulator.sh"]
+
+volumes:
+  babycam_gradle_cache:

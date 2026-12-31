@@ -1,0 +1,12 @@
+# CI override for docker/docker-compose.yml: mounts GitHub Actions Gradle cache
+# directory directly into the test-runner / e2e-runner-kvm containers.
+services:
+  test-runner:
+    volumes:
+      - ..:/workspace
+      - ${CI_GRADLE_CACHE_DIR:-/tmp/babycam-gradle-cache}:/root/.gradle
+
+  e2e-runner-kvm:
+    volumes:
+      - ..:/workspace
+      - ${CI_GRADLE_CACHE_DIR:-/tmp/babycam-gradle-cache}:/root/.gradle

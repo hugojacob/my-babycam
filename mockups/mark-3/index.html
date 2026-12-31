@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BabyCam Android — Mark 3 Interactive UI Mockups</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    .phone-frame {
+      transition: width 260ms ease, height 260ms ease;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.06); }
+    }
+    .alert-pulse { animation: pulseRing 1.3s ease-in-out infinite; }
+    .video-surface {
+      background: radial-gradient(circle at 50% 45%, #1d2620 0%, #0d120f 75%, #070a08 100%);
+      color: #e6f2ea;
+    }
+    .hud-pill {
+      background: rgba(10, 14, 12, 0.72);
+      color: #f3f7f4;
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .hud-pill-active {
+      background: rgba(37, 99, 235, 0.90);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .hud-pill-danger {
+      background: rgba(185, 28, 28, 0.88);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .hud-pill-warn {
+      background: rgba(180, 83, 9, 0.90);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .hud-pill-ok {
+      background: rgba(21, 128, 61, 0.88);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 600;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+    .info-btn:hover {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="min-h-screen flex flex-col">
+    <!-- Top Studio Header -->
+    <header class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)] px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+            MARK 3
+          </span>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold truncate">BabyCam Android — Interactive UI Mockup Studio</h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">Pixel 3 (blueline) · Android 15 (LineageOS 22.1+) · Plain-English Settings + ⓘ Tooltips · Visual Schedule Strip</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Orientation Toggle -->
+          <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+            <button id="btnPortrait" onclick="setOrientation('portrait')" class="px-2.5 py-1 rounded-md font-medium transition-colors">Portrait</button>
+            <button id="btnLandscape" onclick="setOrientation('landscape')" class="px-2.5 py-1 rounded-md font-medium transition-colors">Landscape</button>
+          </div>
+          <!-- Prev / Next Screen -->
+          <div class="inline-flex items-center gap-1 text-xs">
+            <button onclick="stepScreen(-1)" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">← Prev</button>
+            <span id="screenCounter" class="px-2 font-mono text-xs text-[var(--muted-foreground)]">1 / 8</span>
+            <button onclick="stepScreen(1)" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Next →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile/Compact Screen Strip -->
+      <div id="mobileScreenTabs" class="max-w-7xl mx-auto mt-2.5 flex lg:hidden gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </header>
+
+    <!-- Main Studio Body -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left Rail: Screen Index (Desktop) -->
+      <aside class="hidden lg:block lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
+        <div class="px-2 pb-2 border-b border-[var(--border)] flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Activities &amp; Screens</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Mark 3</span>
+        </div>
+        <div id="desktopScreenList" class="space-y-1 pt-1"></div>
+      </aside>
+
+      <!-- Center: Interactive Android Phone Simulator (Pixel 3: 393×786dp) -->
+      <section class="lg:col-span-6 flex flex-col items-center justify-start min-w-0">
+        <!-- Context-Sensitive Simulator Bar -->
+        <div id="simBar" class="w-full mb-3 bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs flex flex-wrap items-center gap-2 justify-between"></div>
+
+        <!-- Phone Bezel (Pixel 3 aspect: 393×786dp) -->
+        <div id="phoneFrame" class="phone-frame relative rounded-[28px] border-[5px] border-[var(--border)] bg-[var(--background)] shadow-xl overflow-hidden flex flex-col" style="width: 393px; height: 760px; max-width: 100%;">
+          <!-- Android Status Bar -->
+          <div class="shrink-0 h-7 px-4 flex items-center justify-between text-xs bg-[var(--card)] border-b border-[var(--border)] select-none">
+            <span class="font-mono font-medium">Tue 21:42</span>
+            <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+              <span title="Tapo Notification Untouched (E4)" class="inline-flex items-center gap-1 px-1.5 rounded bg-[var(--background)] border border-[var(--border)]">Tapo</span>
+              <span>Wi-Fi</span>
+              <span class="text-[var(--success)] font-medium">⚡ 80%</span>
+            </div>
+          </div>
+
+          <!-- Active App Screen Container -->
+          <div id="phoneScreen" class="flex-1 min-h-0 flex flex-col overflow-hidden relative bg-[var(--background)]"></div>
+
+          <!-- Android Gesture Pill -->
+          <div class="shrink-0 h-4 bg-[var(--card)] border-t border-[var(--border)] flex items-center justify-center">
+            <div class="w-24 h-1 rounded-full bg-[var(--muted-foreground)] opacity-40"></div>
+          </div>
+
+          <!-- Info (ⓘ) Tooltip Modal Sheet inside Phone -->
+          <div id="infoModal" class="hidden absolute inset-0 z-50 flex items-end justify-center p-3" style="background: rgba(0,0,0,0.48);" onclick="if(event.target===this) closeInfo();">
+            <div class="w-full rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 shadow-2xl space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">i</span>
+                  <span id="infoModalTitle" class="font-semibold text-sm"></span>
+                </div>
+                <button onclick="closeInfo()" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">Close</button>
+              </div>
+              <p id="infoModalBody" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- Android Idle Screen-Off Simulation Overlay -->
+          <div id="sleepOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-6 text-center" style="background: rgba(5, 7, 6, 0.96); color: #e2e8f0;">
+            <div class="text-xs uppercase tracking-widest opacity-60 mb-2">IDLE · SCREEN OFF</div>
+            <div class="text-lg font-semibold mb-2">Phone Idle — Display Off</div>
+            <p class="text-xs opacity-80 max-w-xs mb-4 leading-relaxed">
+              Android's Display Screen Timeout turned off the Pixel 3 OLED screen. All video streams and audio tracks are stopped (0 active AudioTracks), while BabyCam stays listening for Tapo cry and camera motion alerts.
+            </p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button onclick="simulateWakeFromSleep('cam-1', 'TAPO_BABY_CRY')" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Tapo Cry: Nursery Crib</button>
+              <button onclick="simulateWakeFromSleep('cam-2', 'TAPO_BABY_CRY')" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Tapo Cry: Toddler Bed</button>
+              <button onclick="exitSleepOverlay()" class="px-3 py-2 rounded-lg text-xs font-medium border border-white/25">Open Manually</button>
+            </div>
+          </div>
+
+          <!-- In-Phone Toast -->
+          <div id="phoneToast" class="hidden absolute bottom-7 left-3 right-3 z-50 px-3 py-2 rounded-lg text-xs font-medium text-center shadow-lg hud-pill"></div>
+        </div>
+      </section>
+
+      <!-- Right Rail: Screen Spec, FSM & Requirements Check -->
+      <aside class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div id="specPanel" class="space-y-3 text-xs"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Plain-English ⓘ Info Tooltips Dictionary (Zero Android/Protocol Jargon)
+    // =========================================================================
+    const INFO_TIPS = {
+      // Screen 3: Setup Checklist
+      setup_stay_awake: {
+        title: 'Allow screen to sleep while charging',
+        body: "Android's Developer Option 'Stay awake' keeps the screen lit permanently on a charger, preventing automatic sleep and risking OLED burn-in on the Pixel 3. Turn it OFF so Android sleeps the screen after each alert."
+      },
+      setup_timeout: {
+        title: 'Screen turn-off timer',
+        body: "Sets how long the screen stays lit after an alert wakes the phone (1–2 minutes works well overnight). Also turn off Always-On Display in Android Display Settings to protect the Pixel 3 OLED screen."
+      },
+      setup_tapo_notifs: {
+        title: 'Read Tapo cry notifications',
+        body: "Lets BabyCam detect baby cry alerts posted by the Tapo app without clearing or changing them. On Android 15 sideloaded installs, open App Info → ⋮ → 'Allow restricted settings' first if the switch is greyed out."
+      },
+      setup_overlay: {
+        title: 'Bring live video to the front',
+        body: "Allows BabyCam to immediately open live camera video over the home screen or other apps whenever an alert fires."
+      },
+      setup_wake: {
+        title: 'Wake screen for alerts',
+        body: "Allows BabyCam to wake the phone silently from a black screen during an alert and keep its quiet monitoring status active."
+      },
+      setup_battery: {
+        title: 'Unrestricted background running',
+        body: "Prevents Android from pausing BabyCam if the charger is briefly unplugged. Tip: Also set the Tapo app to 'Unrestricted' battery usage in Android Settings so cry notifications aren't delayed."
+      },
+      setup_dnd: {
+        title: 'Do Not Disturb allows wake-ups',
+        body: "Overnight Do Not Disturb can prevent full-screen alert wake-ups. Turn Do Not Disturb off on this monitor phone or add BabyCam as an allowed exception."
+      },
+      setup_pixel_charger: {
+        title: 'Pixel 3 battery health tip (24/7 charging)',
+        body: "Use a cool wired USB-C charger (avoid wireless Qi stands like the Pixel Stand, which add constant heat) and enable an 80% charge limit in LineageOS Battery Settings if available to prevent battery swelling during 24/7 use."
+      },
+      setup_keystore: {
+        title: 'Camera password needs re-entry',
+        body: "After a system update or restoring a backup without passwords, Android cleared the stored password for one or more cameras. Tap a camera below to re-enter its Camera Account password."
+      },
+
+      // Screen 5: Add / Edit Camera
+      cam_scan: {
+        title: 'Find cameras on Wi-Fi',
+        body: "Searches your home Wi-Fi for nearby Tapo and ONVIF cameras. If your router blocks automatic discovery, type the camera's local IP address below instead."
+      },
+      cam_name: {
+        title: 'Room name',
+        body: "The name shown on live video tiles, alerts, and schedules inside BabyCam (for example, 'Nursery Crib')."
+      },
+      cam_ip: {
+        title: 'Camera IP address',
+        body: "Your camera's local Wi-Fi IP address (found in the Tapo app under Device Settings → Device Info, or in your router). Only private local network addresses are allowed."
+      },
+      cam_port: {
+        title: 'Camera port',
+        body: "The local port used to talk to the camera. TP-Link Tapo cameras always use 2020; most other brands use 80, 8000, or 8080."
+      },
+      cam_account: {
+        title: 'Camera Account username & password',
+        body: "Enter the local Camera Account set up in the Tapo app (Camera Settings → Advanced Settings → Camera Account)—not your TP-Link cloud login. Stored encrypted on this phone only."
+      },
+      cam_test: {
+        title: 'Test connection & detect video',
+        body: "Checks your login and automatically detects the camera's HD/SD video streams, pan/tilt controls, and motion-alert support."
+      },
+      cam_tapo_name: {
+        title: 'Camera name in Tapo app',
+        body: "Must match the room name shown in Tapo's push notifications (for example, 'Nursery'). If alerts don't match, open the Alert Log and tap a recent Tapo entry to pick the exact name."
+      },
+      cam_custom_rtsp: {
+        title: 'Custom video stream links (HD / SD)',
+        body: "Filled in automatically when you test the connection. Only edit these if your camera requires manual RTSP links (such as rtsp://IP:554/stream1 and /stream2)."
+      },
+      cam_aliases: {
+        title: 'Extra Tapo nicknames',
+        body: "Optional extra names that also match this camera if Tapo notifications use a shortened or alternate room name."
+      },
+      cam_keywords: {
+        title: 'Cry alert phrases',
+        body: "Words a Tapo notification must include to trigger a baby cry wake-up. Defaults work for English Tapo apps; add phrases here if your Tapo app uses another language."
+      },
+      cam_neg_keywords: {
+        title: 'Ignore notifications containing',
+        body: "Stops false wake-ups if a Tapo notification includes misleading phrases like 'not crying' or 'crying detection turned on'."
+      },
+
+      // Screen 6: Schedules
+      sched_visual: {
+        title: 'Weekly coverage strip',
+        body: "Shows every hour this room is monitored across the week—including overnight wraparound past midnight. Tap any colored bar to see or edit its schedule, or tap an empty gap to add coverage."
+      },
+      sched_toggle: {
+        title: 'Schedule On / Off',
+        body: "Turns this schedule on or off without deleting it. When multiple enabled schedules overlap on the same camera, all of their selected triggers stay active."
+      },
+      sched_name: {
+        title: 'Schedule name',
+        body: "A short label to identify this routine, like 'Weeknight Sleep' or 'Afternoon Nap'."
+      },
+      sched_days: {
+        title: 'Starts on days',
+        body: "Choose the days this schedule begins. For overnight hours (such as 20:30 to 07:00), pick the evening it starts—selecting Sunday covers Sunday night through Monday at 07:00."
+      },
+      sched_allday: {
+        title: 'All day (24 hours)',
+        body: "Monitors continuously from midnight to midnight on the selected days—handy for sick days or newborns without setting start and end times."
+      },
+      sched_times: {
+        title: 'Start & End time',
+        body: "When alerts start and stop. If End time is earlier than Start time (for example, 20:30 to 07:00), monitoring runs overnight into the next morning."
+      },
+      sched_triggers: {
+        title: 'Alert triggers',
+        body: "Choose what can wake the screen during this schedule. Baby cry watches Tapo app notifications; Camera motion listens directly to the camera over local Wi-Fi."
+      },
+
+      // Screen 8: Global Settings & Backup
+      set_monitor: {
+        title: 'Monitor for alerts',
+        body: "Watches for baby cry notifications and camera motion while the screen is off. Turn off to pause all automatic wake-ups until you switch it back on."
+      },
+      set_timeout: {
+        title: 'Screen turn-off timer',
+        body: "Controls how long the screen stays on after an alert wakes the phone. BabyCam uses Android's built-in screen timeout—touching the screen or a new alert automatically extends it."
+      },
+      set_split_audio: {
+        title: 'Default Split View audio',
+        body: "Chooses which camera's microphone plays first when you open Split View manually. When an alert triggers, audio always switches to the alerting room."
+      },
+      set_backup: {
+        title: 'Backup & Restore',
+        body: "Saves all your cameras, schedules, and settings to a local file on this phone so you can restore them later or move to another device. Nothing is ever uploaded to the cloud."
+      },
+      set_backup_pass: {
+        title: 'Include camera passwords',
+        body: "Locks your camera passwords inside the backup file using a passphrase you choose. Leave unchecked to omit passwords—you'll re-enter them after restoring. Camera names and local IP addresses remain readable in the file."
+      },
+      set_import_merge: {
+        title: 'Merge vs. Replace',
+        body: "Merge adds cameras and schedules from the backup while keeping your existing cameras and saved passwords intact. Replace erases all current cameras, schedules, and passwords on this phone and replaces them with the backup file."
+      },
+      set_cooldown: {
+        title: 'Repeat-alert cooldown',
+        body: "Ignores back-to-back duplicate alerts from the same camera for this many seconds. Once the cooldown finishes, another alert will extend how long the screen stays on."
+      },
+      set_tapo_pkg: {
+        title: 'Tapo app ID',
+        body: "The Android app package BabyCam watches for baby cry notifications (default: com.tplink.iot for TP-Link Tapo). Only change this if you use a different camera app."
+      },
+      set_cpu_wake: {
+        title: 'Keep phone awake in background',
+        body: "Prevents the phone from entering deep sleep while the screen is off. BabyCam already manages this automatically whenever camera motion alerts are active; only turn this on if Tapo cry alerts wake the screen slowly."
+      },
+      set_log_grouped: {
+        title: 'Log grouped Tapo notifications',
+        body: "Saves bundled summary notifications from the Tapo app into your Alert Log without waking the screen. Turn on briefly if cry alerts stop matching after a Tapo app update."
+      }
+    };
+
+    function openInfo(key) {
+      const tip = INFO_TIPS[key];
+      if (!tip) return;
+      document.getElementById('infoModalTitle').textContent = tip.title;
+      document.getElementById('infoModalBody').textContent = tip.body;
+      document.getElementById('infoModal').classList.remove('hidden');
+    }
+
+    function closeInfo() {
+      document.getElementById('infoModal').classList.add('hidden');
+    }
+
+    function infoBtn(key) {
+      return `<button type="button" onclick="event.stopPropagation(); openInfo('${key}');" class="info-btn" aria-label="Info" title="Tap for details">i</button>`;
+    }
+
+    // =========================================================================
+    // Application State — Mark 3
+    // =========================================================================
+    const SCREENS = [
+      { id: 'live_full', num: 1, short: '1. Live Full-Screen', title: 'MonitorActivity — Single-Camera Full-Screen', route: 'live/fullscreen/{cameraId}' },
+      { id: 'live_split', num: 2, short: '2. Live Split-Screen', title: 'MonitorActivity — Multi-Camera Split-Screen', route: 'live/split' },
+      { id: 'setup', num: 3, short: '3. Setup & Empty', title: 'Setup Checklist & 0-Camera Empty State', route: 'setup/checklist' },
+      { id: 'cameras', num: 4, short: '4. Cameras List', title: 'Camera Management & Motion Health', route: 'settings/cameras' },
+      { id: 'camera_edit', num: 5, short: '5. Add/Edit Camera', title: 'Add / Edit Camera (Wi-Fi Scan + Manual)', route: 'settings/cameras/{id}' },
+      { id: 'schedules', num: 6, short: '6. Schedules + Visual', title: 'Per-Camera Schedules & Weekly Coverage Strip', route: 'settings/schedules/{cameraId}' },
+      { id: 'alert_log', num: 7, short: '7. Alert Log & Picker', title: 'Recent Alert Log & 1-Tap Text Picker', route: 'settings/logs' },
+      { id: 'settings_backup', num: 8, short: '8. Settings & Backup', title: 'Global Settings & Local Backup', route: 'settings/global' }
+    ];
+
+    const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const DAY_SHORT = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' };
+    // Fixed simulated current clock: Tuesday 21:42 (1302 min)
+    const NOW_DAY_IDX = 1; // Tue
+    const NOW_MIN = 21 * 60 + 42;
+
+    const state = {
+      screenId: 'schedules', // Open on Screen 6 or Screen 1? Let's start on Screen 1 for sequential review!
+      orientation: 'portrait',
+      fsmState: 'ALERT_FULLSCREEN',
+      focusedCameraId: 'cam-1',
+      activeAudioCameraId: 'cam-1',
+      activeAudioTrigger: 'TAPO_BABY_CRY',
+      cryPriorityDwellSec: 28,
+      isMuted: false,
+      qualityOverrides: {},
+      recordingCamId: null,
+      recordingSeconds: 0,
+      waitingKeyframe: false,
+      stalledCamId: null,
+      splitCameraCount: 2,
+      ptzExpanded: false,
+      ptzVec: { x: 0, y: 0 },
+      ptzOffset: { x: 0, y: 0 },
+      ptzLastLog: 'Idle (Ready · Pan/Tilt only)',
+      setupViewEmpty: false,
+      showChargerTip: true,
+      showKeystoreBanner: false,
+      osScreenTimeoutLabel: '2 minutes',
+      checklist: {
+        stayAwakeOff: false,
+        nls: true,
+        overlay: true,
+        notifications: true,
+        battery: true,
+        dnd: false
+      },
+      cameras: [
+        {
+          id: 'cam-1', name: 'Nursery Crib', enabled: true, host: '192.168.1.50', port: 2020,
+          user: 'cam_local', mainRes: '1080p HD', subRes: '360p SD',
+          ptz: true, motion: true, motionHealth: 'Motion alerts: Active (9s ago)', motionOk: true,
+          tapoName: 'Nursery', aliases: ['Crib Cam'],
+          keywords: ['baby crying', 'cry detected'],
+          negKeywords: ['not crying', 'stopped crying', 'crying detection'],
+          alertActive: true, alertReason: 'Baby Cry'
+        },
+        {
+          id: 'cam-2', name: 'Toddler Bed', enabled: true, host: '192.168.1.51', port: 2020,
+          user: 'cam_local', mainRes: '1080p HD', subRes: '360p SD',
+          ptz: true, motion: true, motionHealth: 'Motion alerts: Active (14s ago)', motionOk: true,
+          tapoName: 'Toddler Room', aliases: ['Bed Cam'],
+          keywords: ['baby crying', 'cry detected'],
+          negKeywords: ['not crying', 'stopped crying'],
+          alertActive: false, alertReason: null
+        },
+        {
+          id: 'cam-3', name: 'Playroom Corner', enabled: true, host: '192.168.1.52', port: 2020,
+          user: 'cam_local', mainRes: '1080p HD', subRes: '360p SD',
+          ptz: false, motion: true, motionHealth: 'Motion alerts: Reconnecting', motionOk: false,
+          tapoName: 'Playroom', aliases: [],
+          keywords: ['baby crying'],
+          negKeywords: ['not crying'],
+          alertActive: false, alertReason: null
+        },
+        {
+          id: 'cam-4', name: 'Hallway Door', enabled: true, host: '192.168.1.53', port: 8000,
+          user: 'admin', mainRes: '1080p HD', subRes: '480p SD',
+          ptz: false, motion: false, motionHealth: 'Cry alerts only (no motion)', motionOk: false,
+          tapoName: 'Hallway', aliases: [],
+          keywords: ['baby crying'],
+          negKeywords: [],
+          alertActive: false, alertReason: null
+        }
+      ],
+      extraCameras: [
+        { id: 'cam-5', name: 'Guest Crib', enabled: true, host: '192.168.1.54', port: 2020, mainRes: '1080p HD', subRes: '360p SD', ptz: true, alertActive: false },
+        { id: 'cam-6', name: 'Upstairs Landing', enabled: true, host: '192.168.1.55', port: 2020, mainRes: '1080p HD', subRes: '360p SD', ptz: false, alertActive: false },
+        { id: 'cam-7', name: 'Twin Bassinet', enabled: true, host: '192.168.1.56', port: 2020, mainRes: '1080p HD', subRes: '360p SD', ptz: true, alertActive: true, alertReason: 'Motion' }
+      ],
+      editingCamId: 'cam-1',
+      camAdvancedOpen: false,
+      discoveryScanning: false,
+      discoveredList: [
+        { host: '192.168.1.50', port: 2020, model: 'TP-Link Tapo C200', known: true },
+        { host: '192.168.1.51', port: 2020, model: 'TP-Link Tapo C200', known: true },
+        { host: '192.168.1.64', port: 2020, model: 'TP-Link Tapo C200 (New)', known: false }
+      ],
+      selectedScheduleCamId: 'cam-1',
+      schedules: [
+        { id: 's-1', cameraId: 'cam-1', name: 'Weeknight Sleep', enabled: true, days: ['SUN','MON','TUE','WED','THU'], start: '20:30', end: '07:00', isAllDay: false, triggers: ['TAPO_BABY_CRY'] },
+        { id: 's-2', cameraId: 'cam-1', name: 'Weekend Night', enabled: true, days: ['FRI','SAT'], start: '21:30', end: '08:00', isAllDay: false, triggers: ['TAPO_BABY_CRY'] },
+        { id: 's-3', cameraId: 'cam-1', name: 'Afternoon Nap', enabled: true, days: ['MON','TUE','WED','THU','FRI'], start: '13:00', end: '15:00', isAllDay: false, triggers: ['TAPO_BABY_CRY', 'ONVIF_MOTION'] },
+        { id: 's-4', cameraId: 'cam-2', name: 'Toddler Night', enabled: true, days: ['SUN','MON','TUE','WED','THU','FRI','SAT'], start: '20:00', end: '07:30', isAllDay: false, triggers: ['TAPO_BABY_CRY', 'ONVIF_MOTION'] },
+        { id: 's-5', cameraId: 'cam-2', name: 'Sick Day 24/7', enabled: false, days: ['MON','TUE','WED','THU','FRI','SAT','SUN'], start: '00:00', end: '00:00', isAllDay: true, triggers: ['TAPO_BABY_CRY', 'ONVIF_MOTION'] }
+      ],
+      editingScheduleId: null,
+      inspectedSlot: null, // { dayIdx, startMin, endMin, triggers, scheduleIds }
+      alertLogFilter: 'ALL',
+      pickerLogId: null,
+      pickerSelectedChip: null,
+      alertLogs: [
+        { id: 105, time: '21:41:12', type: 'Baby Cry (Tapo)', camId: 'cam-1', camName: 'Nursery Crib', outcome: 'Woke screen', outcomeKind: 'WOKE', reason: 'Matched "Weeknight Sleep" — opened full-screen', rawTitle: 'Nursery', rawText: 'Baby Crying Detected', rawBigText: 'Nursery: Baby Crying Detected at 21:41', rawSubText: 'Tapo', rawLines: ['Nursery: Baby Crying Detected'] },
+        { id: 104, time: '21:35:04', type: 'Camera Motion', camId: 'cam-2', camName: 'Toddler Bed', outcome: 'Split view', outcomeKind: 'WOKE', reason: '2nd camera alerted while awake; extended Android screen timer', rawTitle: null, rawText: null, rawBigText: null, rawSubText: null, rawLines: [] },
+        { id: 103, time: '20:58:19', type: 'Tapo Notification', camId: null, camName: 'Unmatched', outcome: 'Unmatched', outcomeKind: 'UNMATCHED', reason: 'Phrase matched, room name not mapped yet', rawTitle: 'Crib Cam 2', rawText: 'Llanto de bebé detectado', rawBigText: 'Crib Cam 2 · Llanto de bebé detectado', rawSubText: 'Tapo', rawLines: ['Crib Cam 2: Llanto de bebé detectado'] },
+        { id: 102, time: '19:12:40', type: 'Camera Motion', camId: 'cam-1', camName: 'Nursery Crib', outcome: 'Outside schedule', outcomeKind: 'SUPPRESSED', reason: 'No active schedule at 19:12 (next starts 20:30)', rawTitle: null, rawText: null, rawBigText: null, rawSubText: null, rawLines: [] },
+        { id: 101, time: '14:15:22', type: 'Baby Cry (Tapo)', camId: 'cam-1', camName: 'Nursery Crib', outcome: 'Paused (editing)', outcomeKind: 'SUPPRESSED', reason: 'Logged while editing Schedules (no screen hijack)', rawTitle: 'Nursery', rawText: 'Baby Crying Detected', rawBigText: null, rawSubText: 'Tapo', rawLines: [] }
+      ],
+      prefs: {
+        monitoringEnabled: true,
+        tapoPackage: 'com.tplink.iot',
+        debounceSec: 10,
+        keepAwakeInBg: false,
+        logGroupedSummaries: false,
+        defaultSplitAudioCamId: 'cam-1'
+      },
+      settingsAdvancedOpen: false,
+      backupEncrypt: false,
+      backupImportPreview: false,
+      backupImportMode: 'MERGE'
+    };
+    state.screenId = 'live_full';
+
+    // =========================================================================
+    // Schedule Coverage Projection Engine (Exact Start-Day Overnight Rules)
+    // =========================================================================
+    function parseMin(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function fmtMin(min) {
+      const clamped = Math.max(0, Math.min(1440, min));
+      const h = Math.floor(clamped / 60);
+      const m = clamped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    /**
+     * Projects all enabled schedules for cameraId onto 7 days (0..6 = Mon..Sun),
+     * returning merged non-overlapping segments: { startMin, endMin, mode: 'NONE'|'CRY'|'MOTION'|'BOTH', scheduleIds }
+     */
+    function buildWeeklyCoverage(cameraId) {
+      const active = state.schedules.filter(s =>
+        s.cameraId === cameraId &&
+        s.enabled &&
+        s.days.length > 0 &&
+        s.triggers.length > 0 &&
+        (s.isAllDay || s.start !== s.end)
+      );
+
+      const days = [];
+      for (let d = 0; d < 7; d++) {
+        const dayCode = DAYS[d];
+        const prevCode = DAYS[(d + 6) % 7];
+        // Collect boundary points
+        const pts = new Set([0, 1440]);
+        const spans = [];
+
+        active.forEach(s => {
+          const hasCry = s.triggers.includes('TAPO_BABY_CRY');
+          const hasMot = s.triggers.includes('ONVIF_MOTION');
+          if (s.isAllDay) {
+            if (s.days.includes(dayCode)) {
+              spans.push({ start: 0, end: 1440, hasCry, hasMot, id: s.id });
+            }
+          } else {
+            const st = parseMin(s.start);
+            const en = parseMin(s.end);
+            if (st < en) {
+              if (s.days.includes(dayCode)) {
+                spans.push({ start: st, end: en, hasCry, hasMot, id: s.id });
+                pts.add(st); pts.add(en);
+              }
+            } else {
+              // Overnight anchored to start day:
+              // Tail from yesterday: [0, en)
+              if (s.days.includes(prevCode) && en > 0) {
+                spans.push({ start: 0, end: en, hasCry, hasMot, id: s.id });
+                pts.add(en);
+              }
+              // Head starting today: [st, 1440)
+              if (s.days.includes(dayCode) && st < 1440) {
+                spans.push({ start: st, end: 1440, hasCry, hasMot, id: s.id });
+                pts.add(st);
+              }
+            }
+          }
+        });
+
+        const sorted = Array.from(pts).sort((a, b) => a - b);
+        const rawSegs = [];
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const a = sorted[i], b = sorted[i + 1];
+          if (a === b) continue;
+          let cry = false, mot = false;
+          const ids = [];
+          spans.forEach(sp => {
+            if (sp.start <= a && sp.end >= b) {
+              if (sp.hasCry) cry = true;
+              if (sp.hasMot) mot = true;
+              if (!ids.includes(sp.id)) ids.push(sp.id);
+            }
+          });
+          const mode = cry && mot ? 'BOTH' : cry ? 'CRY' : mot ? 'MOTION' : 'NONE';
+          rawSegs.push({ startMin: a, endMin: b, mode, scheduleIds: ids });
+        }
+
+        // Merge adjacent segments with identical mode & scheduleIds
+        const merged = [];
+        rawSegs.forEach(seg => {
+          const last = merged[merged.length - 1];
+          if (last && last.mode === seg.mode && last.scheduleIds.join(',') === seg.scheduleIds.join(',')) {
+            last.endMin = seg.endMin;
+          } else {
+            merged.push(seg);
+          }
+        });
+        days.push(merged);
+      }
+      return { days, hasAnyEnabled: active.length > 0 };
+    }
+
+    function getCurrentArmedSummary(coverage) {
+      const todaySegs = coverage.days[NOW_DAY_IDX];
+      const cur = todaySegs.find(seg => seg.startMin <= NOW_MIN && NOW_MIN < seg.endMin);
+      if (cur && cur.mode !== 'NONE') {
+        const label = cur.mode === 'BOTH' ? 'Baby Cry + Motion' : cur.mode === 'CRY' ? 'Baby Cry' : 'Camera Motion';
+        // Find end time (follow wrap into tomorrow if ending at 1440)
+        let untilText = fmtMin(cur.endMin);
+        if (cur.endMin === 1440) {
+          const tmr = coverage.days[(NOW_DAY_IDX + 1) % 7];
+          if (tmr[0] && tmr[0].mode === cur.mode) {
+            untilText = tmr[0].endMin === 1440 ? '24:00 tomorrow' : fmtMin(tmr[0].endMin);
+          }
+        }
+        return { armed: true, mode: cur.mode, text: `Armed now: ${label} · until ${untilText}` };
+      }
+      // Find next active segment today or tomorrow
+      const nextToday = todaySegs.find(seg => seg.startMin > NOW_MIN && seg.mode !== 'NONE');
+      if (nextToday) {
+        return { armed: false, mode: 'NONE', text: `Quiet now · next starts ${fmtMin(nextToday.startMin)}` };
+      }
+      const nextTmr = coverage.days[(NOW_DAY_IDX + 1) % 7].find(seg => seg.mode !== 'NONE');
+      if (nextTmr) {
+        return { armed: false, mode: 'NONE', text: `Quiet now · next Wed ${fmtMin(nextTmr.startMin)}` };
+      }
+      return { armed: false, mode: 'NONE', text: 'Quiet now · no active schedules' };
+    }
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+    function getCamera(id) {
+      return [...state.cameras, ...state.extraCameras].find(c => c.id === id) || state.cameras[0];
+    }
+
+    function getVisibleSplitCameras() {
+      const pool = [...state.cameras, ...state.extraCameras].slice(0, state.splitCameraCount);
+      if (pool.length > 6) {
+        return [...pool].sort((a, b) => (b.alertActive ? 1 : 0) - (a.alertActive ? 1 : 0));
+      }
+      return pool;
+    }
+
+    function resolvedTier(camId, isSplit) {
+      const mode = state.qualityOverrides[camId] || 'AUTO';
+      if (mode === 'FORCED_HD') return { tier: 'HD', label: 'HD (Forced)' };
+      if (mode === 'FORCED_SD') return { tier: 'SD', label: 'SD (Forced)' };
+      return isSplit ? { tier: 'SD', label: 'SD (Auto)' } : { tier: 'HD', label: 'HD (Auto)' };
+    }
+
+    function fmtSec(s) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('phoneToast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // Navigation & Studio Controls
+    // =========================================================================
+    function setScreen(id) {
+      closeInfo();
+      state.screenId = id;
+      state.pickerLogId = null;
+      state.editingScheduleId = null;
+      state.inspectedSlot = null;
+      if (['setup', 'cameras', 'camera_edit', 'schedules', 'alert_log', 'settings_backup'].includes(id)) {
+        state.fsmState = 'SETTINGS_GUARD';
+        state.ptzExpanded = false;
+      } else if (id === 'live_full') {
+        state.fsmState = state.fsmState === 'MANUAL_VIEWING' ? 'MANUAL_VIEWING' : 'ALERT_FULLSCREEN';
+      } else if (id === 'live_split') {
+        state.fsmState = state.fsmState === 'MANUAL_VIEWING' ? 'MANUAL_VIEWING' : 'ALERT_SPLIT_MULTI';
+      }
+      renderAll();
+    }
+
+    function stepScreen(delta) {
+      const idx = SCREENS.findIndex(s => s.id === state.screenId);
+      const next = (idx + delta + SCREENS.length) % SCREENS.length;
+      setScreen(SCREENS[next].id);
+    }
+
+    function setOrientation(mode) {
+      state.orientation = mode;
+      const frame = document.getElementById('phoneFrame');
+      if (mode === 'portrait') {
+        frame.style.width = '393px';
+        frame.style.height = '760px';
+      } else {
+        frame.style.width = '740px';
+        frame.style.height = '410px';
+      }
+      renderAll();
+    }
+
+    function selectFullScreenCamera(camId) {
+      const cam = getCamera(camId);
+      state.focusedCameraId = camId;
+      state.activeAudioCameraId = camId;
+      state.isMuted = false;
+      state.cryPriorityDwellSec = 0;
+      if (!cam.ptz) state.ptzExpanded = false;
+      showToast(`Switched to ${cam.name} (HD · Audio focused)`);
+      renderAll();
+    }
+
+    function togglePtzExpanded() {
+      const cam = getCamera(state.focusedCameraId);
+      if (!cam.ptz) return;
+      if (state.ptzExpanded) ptzRelease();
+      state.ptzExpanded = !state.ptzExpanded;
+      renderAll();
+    }
+
+    // =========================================================================
+    // Live Simulation Actions
+    // =========================================================================
+    function triggerMultiCamAlert(camId, triggerType) {
+      const cam = getCamera(camId);
+      cam.alertActive = true;
+      cam.alertReason = triggerType === 'TAPO_BABY_CRY' ? 'Baby Cry' : 'Motion';
+
+      if (state.fsmState === 'SETTINGS_GUARD') {
+        state.alertLogs.unshift({
+          id: Date.now(), time: '21:43:10', type: triggerType === 'TAPO_BABY_CRY' ? 'Baby Cry (Tapo)' : 'Camera Motion',
+          camId: cam.id, camName: cam.name, outcome: 'Paused (editing)', outcomeKind: 'SUPPRESSED',
+          reason: 'Logged while editing settings (no screen hijack)',
+          rawTitle: cam.tapoName || cam.name, rawText: triggerType === 'TAPO_BABY_CRY' ? 'Baby Crying Detected' : null,
+          rawBigText: null, rawSubText: 'Tapo', rawLines: []
+        });
+        showToast(`Editing Guard: ${cam.name} alert logged without hijacking`);
+        renderAll();
+        return;
+      }
+
+      let audioShifted = true;
+      if (triggerType === 'ONVIF_MOTION' && state.activeAudioTrigger === 'TAPO_BABY_CRY' && state.cryPriorityDwellSec > 0 && state.activeAudioCameraId !== camId) {
+        audioShifted = false;
+      } else {
+        state.activeAudioCameraId = camId;
+        state.activeAudioTrigger = triggerType;
+        if (triggerType === 'TAPO_BABY_CRY') state.cryPriorityDwellSec = 30;
+        state.isMuted = false;
+      }
+
+      if (state.screenId === 'live_full' && state.focusedCameraId !== camId) {
+        state.screenId = 'live_split';
+        state.fsmState = state.fsmState === 'MANUAL_VIEWING' ? 'MANUAL_VIEWING' : 'ALERT_SPLIT_MULTI';
+        if (state.splitCameraCount < 2) state.splitCameraCount = 2;
+        if (camId === 'cam-3' && state.splitCameraCount < 3) state.splitCameraCount = 3;
+      }
+      showToast(audioShifted
+        ? `Alert: ${cam.name} (${cam.alertReason}) → Split View + Audio Focus`
+        : `Alert: ${cam.name} (Motion) → Split View (Cry audio kept on ${getCamera(state.activeAudioCameraId).name})`);
+      renderAll();
+    }
+
+    function simulateOsScreenOff() {
+      if (state.recordingCamId) {
+        state.recordingCamId = null;
+        state.recordingSeconds = 0;
+        showToast('Saved MP4 recording cleanly on screen-off');
+      }
+      state.fsmState = 'IDLE_SCREEN_OFF';
+      state.ptzExpanded = false;
+      state.qualityOverrides = {};
+      document.getElementById('sleepOverlay').classList.remove('hidden');
+      renderAll();
+    }
+
+    function simulateWakeFromSleep(camId, triggerType) {
+      document.getElementById('sleepOverlay').classList.add('hidden');
+      state.cameras.forEach(c => { c.alertActive = (c.id === camId); if (c.id === camId) c.alertReason = 'Baby Cry'; });
+      state.focusedCameraId = camId;
+      state.activeAudioCameraId = camId;
+      state.activeAudioTrigger = triggerType;
+      state.cryPriorityDwellSec = 30;
+      state.isMuted = false;
+      state.ptzExpanded = false;
+      state.fsmState = 'ALERT_FULLSCREEN';
+      state.screenId = 'live_full';
+      showToast(`Tapo Wake → ${getCamera(camId).name} Full-Screen (Unmuted)`);
+      renderAll();
+    }
+
+    function exitSleepOverlay() {
+      document.getElementById('sleepOverlay').classList.add('hidden');
+      state.fsmState = 'MANUAL_VIEWING';
+      state.screenId = 'live_split';
+      showToast('Opened Manually · Android manages screen timeout');
+      renderAll();
+    }
+
+    function cycleQuality(camId) {
+      if (state.recordingCamId === camId) {
+        showToast('Video quality locked while recording');
+        return;
+      }
+      const cur = state.qualityOverrides[camId] || 'AUTO';
+      const next = cur === 'AUTO' ? 'FORCED_SD' : (cur === 'FORCED_SD' ? 'FORCED_HD' : 'AUTO');
+      state.qualityOverrides[camId] = next;
+      showToast(`${getCamera(camId).name}: Switched quality to ${next.replace('FORCED_', '')}`);
+      renderAll();
+    }
+
+    function takeSnapshot(camId) {
+      const name = getCamera(camId).name.replace(/\s+/g, '');
+      showToast(`Snapshot saved: Pictures/BabyCam/BabyCam_${name}_2142.jpg`);
+    }
+
+    function toggleRecording(camId) {
+      if (state.recordingCamId === camId) {
+        const dur = fmtSec(state.recordingSeconds);
+        state.recordingCamId = null;
+        state.recordingSeconds = 0;
+        state.waitingKeyframe = false;
+        showToast(`Video saved (${dur}): Movies/BabyCam/BabyCam_${getCamera(camId).name.replace(/\s+/g,'')}.mp4`);
+      } else {
+        state.recordingCamId = camId;
+        state.recordingSeconds = 0;
+        state.waitingKeyframe = true;
+        showToast('Starting recording (waiting for keyframe)...');
+        setTimeout(() => {
+          if (state.recordingCamId === camId) {
+            state.waitingKeyframe = false;
+            renderAll();
+          }
+        }, 900);
+      }
+      renderAll();
+    }
+
+    function setAudioFocus(camId) {
+      state.activeAudioCameraId = camId;
+      state.isMuted = false;
+      state.cryPriorityDwellSec = 0;
+      showToast(`Audio focus → ${getCamera(camId).name}`);
+      renderAll();
+    }
+
+    function toggleMute() {
+      state.isMuted = !state.isMuted;
+      showToast(state.isMuted ? 'Speaker Muted (Alerts still active)' : `Audio Unmuted (${getCamera(state.activeAudioCameraId).name})`);
+      renderAll();
+    }
+
+    function toggleStallDemo() {
+      const target = state.screenId === 'live_full' ? state.focusedCameraId : 'cam-2';
+      state.stalledCamId = state.stalledCamId ? null : target;
+      renderAll();
+    }
+
+    function ptzPress(dx, dy, label) {
+      state.ptzVec = { x: dx, y: dy };
+      state.ptzOffset.x = Math.max(-26, Math.min(26, state.ptzOffset.x + dx * 8));
+      state.ptzOffset.y = Math.max(-18, Math.min(18, state.ptzOffset.y + dy * 6));
+      state.ptzLastLog = `Moving: ${label} (${dx.toFixed(1)}, ${dy.toFixed(1)})`;
+      renderSpec();
+      const logEl = document.getElementById('ptzInlineLog');
+      if (logEl) logEl.textContent = state.ptzLastLog;
+    }
+
+    function ptzRelease() {
+      if (state.ptzVec.x === 0 && state.ptzVec.y === 0) return;
+      state.ptzVec = { x: 0, y: 0 };
+      state.ptzLastLog = 'Stopped (safe stop confirmed)';
+      renderSpec();
+      const logEl = document.getElementById('ptzInlineLog');
+      if (logEl) logEl.textContent = state.ptzLastLog;
+    }
+
+    // =========================================================================
+    // Screen Renderers
+    // =========================================================================
+    function renderScreen() {
+      const container = document.getElementById('phoneScreen');
+      switch (state.screenId) {
+        case 'live_full': container.innerHTML = viewLiveFull(); break;
+        case 'live_split': container.innerHTML = viewLiveSplit(); break;
+        case 'setup': container.innerHTML = viewSetup(); break;
+        case 'cameras': container.innerHTML = viewCameras(); break;
+        case 'camera_edit': container.innerHTML = viewCameraEdit(); break;
+        case 'schedules': container.innerHTML = viewSchedules(); break;
+        case 'alert_log': container.innerHTML = viewAlertLog(); break;
+        case 'settings_backup': container.innerHTML = viewSettingsBackup(); break;
+      }
+      drawAllCanvases();
+    }
+
+    function viewLiveFull() {
+      const cam = getCamera(state.focusedCameraId);
+      const q = resolvedTier(cam.id, false);
+      const isRec = state.recordingCamId === cam.id;
+      const isStalled = state.stalledCamId === cam.id;
+      const isLand = state.orientation === 'landscape';
+      const enabledCams = state.cameras.filter(c => c.enabled);
+
+      const topBar = `
+        <div class="shrink-0 px-2.5 py-2 bg-[var(--card)] border-b border-[var(--border)] flex items-center justify-between gap-1.5 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-semibold truncate">${cam.name}</span>
+            ${cam.alertActive ? `<span class="alert-pulse px-1.5 py-0.5 rounded-full text-xs hud-pill-danger shrink-0">● ${cam.alertReason || 'Alert'}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="setScreen('live_split')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] font-medium hover:bg-[var(--accent)]">Split</button>
+            <button onclick="setScreen('alert_log')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]" title="Alert Log">Log</button>
+            <button onclick="setScreen('settings_backup')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]" title="Settings">⚙</button>
+          </div>
+        </div>`;
+
+      const videoPane = `
+        <div class="relative ${isLand ? 'flex-1 h-full' : 'w-full aspect-video'} video-surface overflow-hidden select-none shrink-0">
+          <canvas data-cam-canvas="${cam.id}" width="480" height="270" class="w-full h-full block"></canvas>
+
+          <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
+            <button onclick="cycleQuality('${cam.id}')" class="hud-pill px-2 py-0.5 rounded-md text-xs font-mono">
+              ${q.label}${isRec ? ' 🔒' : ''}
+            </button>
+            ${isRec ? `<span class="hud-pill-danger px-2 py-0.5 rounded-md text-xs font-mono">${state.waitingKeyframe ? 'Waiting keyframe...' : '● REC ' + fmtSec(state.recordingSeconds)}</span>` : ''}
+          </div>
+
+          ${isStalled ? `
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-3 text-center" style="background: rgba(120, 53, 15, 0.78); color: #fff;">
+              <div class="text-sm font-semibold">⚠ Video Stalled (&gt;5s)</div>
+              <div class="text-xs opacity-90 mt-1">Reconnecting to camera...</div>
+            </div>` : ''}
+
+          <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1.5">
+            <button onclick="toggleMute()" class="${state.isMuted ? 'hud-pill-warn' : 'hud-pill-ok'} px-2.5 py-1.5 rounded-lg text-xs font-medium">
+              ${state.isMuted ? '🔇 Muted' : '🔊 Audio'}
+            </button>
+            <div class="flex items-center gap-1.5">
+              ${cam.ptz ? `
+                <button onclick="togglePtzExpanded()" class="${state.ptzExpanded ? 'hud-pill-active' : 'hud-pill'} px-2.5 py-1.5 rounded-lg text-xs font-medium">
+                  🕹 PTZ ${state.ptzExpanded ? '▴' : '▾'}
+                </button>` : ''}
+              <button onclick="takeSnapshot('${cam.id}')" class="hud-pill px-2.5 py-1.5 rounded-lg text-xs">📷 Snap</button>
+              <button onclick="toggleRecording('${cam.id}')" class="${isRec ? 'hud-pill-danger' : 'hud-pill'} px-2.5 py-1.5 rounded-lg text-xs">
+                ${isRec ? '■ Stop' : '⏺ Rec'}
+              </button>
+            </div>
+          </div>
+        </div>`;
+
+      const ptzPadHtml = `
+        <div class="p-3 rounded-xl border border-[var(--primary)] bg-[var(--card)] space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold">Pan / Tilt Camera</span>
+            <button onclick="togglePtzExpanded()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Hide ▴</button>
+          </div>
+          <div class="flex flex-col items-center py-0.5">
+            <div class="grid grid-cols-3 gap-1.5 w-40">
+              <button onmousedown="ptzPress(-0.6,0.6,'Up-Left')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(-0.6,0.6,'Up-Left')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-sm">↖</button>
+              <button onmousedown="ptzPress(0,0.8,'Up')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(0,0.8,'Up')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] font-semibold">▲</button>
+              <button onmousedown="ptzPress(0.6,0.6,'Up-Right')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(0.6,0.6,'Up-Right')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-sm">↗</button>
+
+              <button onmousedown="ptzPress(-0.8,0,'Left')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(-0.8,0,'Left')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] font-semibold">◀</button>
+              <button onclick="ptzRelease()" class="h-10 rounded-full border-2 border-[var(--primary)] bg-[var(--background)] text-xs font-semibold">STOP</button>
+              <button onmousedown="ptzPress(0.8,0,'Right')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(0.8,0,'Right')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] font-semibold">▶</button>
+
+              <button onmousedown="ptzPress(-0.6,-0.6,'Down-Left')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(-0.6,-0.6,'Down-Left')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-sm">↙</button>
+              <button onmousedown="ptzPress(0,-0.8,'Down')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(0,-0.8,'Down')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] font-semibold">▼</button>
+              <button onmousedown="ptzPress(0.6,-0.6,'Down-Right')" onmouseup="ptzRelease()" onmouseleave="ptzRelease()" ontouchstart="ptzPress(0.6,-0.6,'Down-Right')" ontouchend="ptzRelease()" class="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-sm">↘</button>
+            </div>
+            <div id="ptzInlineLog" class="mt-2 text-xs font-mono text-[var(--muted-foreground)] text-center truncate w-full">${state.ptzLastLog}</div>
+          </div>
+        </div>`;
+
+      const cameraCardsHtml = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Switch Camera</span>
+            <span class="text-[var(--muted-foreground)]">${enabledCams.length} active</span>
+          </div>
+          <div class="grid ${isLand ? 'grid-cols-1' : 'grid-cols-2'} gap-2">
+            ${enabledCams.map(c => {
+              const isSelected = c.id === cam.id;
+              return `
+                <button onclick="selectFullScreenCamera('${c.id}')" class="text-left p-2.5 rounded-xl border-2 transition-colors flex flex-col justify-between gap-1.5 ${
+                  isSelected
+                    ? 'border-[var(--primary)] bg-[var(--card)] shadow-sm'
+                    : c.alertActive
+                      ? 'border-[var(--error)] bg-[var(--card)] hover:bg-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]'
+                }">
+                  <div class="flex items-start justify-between gap-1 w-full">
+                    <span class="font-semibold text-xs leading-tight truncate">${c.name}</span>
+                    ${isSelected
+                      ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium">Live</span>`
+                      : c.alertActive
+                        ? `<span class="shrink-0 alert-pulse px-1.5 py-0.5 rounded bg-[var(--error)] text-white text-xs font-medium">● Alert</span>`
+                        : ''}
+                  </div>
+                  <div class="flex items-center justify-between w-full text-xs text-[var(--muted-foreground)]">
+                    <span class="truncate">${c.mainRes}${c.ptz ? ' · PTZ' : ''}</span>
+                    <span>${state.activeAudioCameraId === c.id && !state.isMuted ? '🔊' : ''}</span>
+                  </div>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+
+      const sideOrBottomPane = isLand ? `
+        <div class="w-52 shrink-0 border-l border-[var(--border)] bg-[var(--background)] p-2.5 overflow-y-auto space-y-2.5">
+          ${state.ptzExpanded && cam.ptz ? ptzPadHtml : cameraCardsHtml}
+        </div>` : `
+        <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 bg-[var(--background)]">
+          ${cam.ptz ? (state.ptzExpanded ? ptzPadHtml : `
+            <button onclick="togglePtzExpanded()" class="w-full py-2.5 px-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] flex items-center justify-between text-xs font-medium">
+              <span class="flex items-center gap-2"><span>🕹</span><span>Pan / Tilt Camera Controls</span></span>
+              <span class="text-[var(--muted-foreground)]">Expand ▾</span>
+            </button>`) : ''}
+          ${cameraCardsHtml}
+        </div>`;
+
+      return `${topBar}<div class="flex-1 min-h-0 flex ${isLand ? 'flex-row' : 'flex-col'}">${videoPane}${sideOrBottomPane}</div>`;
+    }
+
+    function viewLiveSplit() {
+      const cams = getVisibleSplitCameras();
+      const isLand = state.orientation === 'landscape';
+      const n = cams.length;
+      let gridClass = 'grid-cols-1';
+      if (n === 2) gridClass = isLand ? 'grid-cols-2' : 'grid-cols-1';
+      else if (n <= 4) gridClass = 'grid-cols-2';
+      else gridClass = isLand ? 'grid-cols-3' : 'grid-cols-2';
+
+      const tiles = cams.map(cam => {
+        const q = resolvedTier(cam.id, true);
+        const hasAudio = state.activeAudioCameraId === cam.id && !state.isMuted;
+        const isStalled = state.stalledCamId === cam.id;
+        return `
+          <div class="relative rounded-lg overflow-hidden border-2 ${cam.alertActive ? 'border-[var(--error)]' : hasAudio ? 'border-[var(--primary)]' : 'border-[var(--border)]'} video-surface ${n > 4 ? 'aspect-video' : 'min-h-0 h-full'}">
+            <canvas data-cam-canvas="${cam.id}" width="320" height="180" class="w-full h-full block cursor-pointer" onclick="state.focusedCameraId='${cam.id}'; setScreen('live_full');"></canvas>
+            <div class="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
+              <span class="hud-pill px-1.5 py-0.5 rounded text-xs font-medium truncate">${cam.name}</span>
+              <span class="hud-pill px-1.5 py-0.5 rounded text-xs font-mono shrink-0">${q.tier}</span>
+            </div>
+            ${cam.alertActive ? `<div class="absolute top-8 left-1.5 alert-pulse hud-pill-danger px-1.5 py-0.5 rounded text-xs">● ${cam.alertReason || 'Alert'}</div>` : ''}
+            ${isStalled ? `<div class="absolute inset-0 flex items-center justify-center text-xs font-semibold text-center p-2" style="background: rgba(120,53,15,0.8); color:#fff;">⚠ Stalled · Reconnecting</div>` : ''}
+            <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
+              <button onclick="setAudioFocus('${cam.id}')" class="${hasAudio ? 'hud-pill-ok' : 'hud-pill'} px-2 py-0.5 rounded text-xs">
+                ${hasAudio ? '🔊 Audio' : '🔇 Focus'}
+              </button>
+              <button onclick="state.focusedCameraId='${cam.id}'; setScreen('live_full');" class="hud-pill px-2 py-0.5 rounded text-xs">⤢ Full</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="shrink-0 px-2.5 py-2 bg-[var(--card)] border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+          <span class="font-semibold">Split (${n} Cameras)</span>
+          <div class="flex items-center gap-1">
+            <button onclick="toggleMute()" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">${state.isMuted ? '🔇 Muted' : '🔊 Audio'}</button>
+            <button onclick="setScreen('alert_log')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">Log</button>
+            <button onclick="setScreen('settings_backup')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">⚙</button>
+          </div>
+        </div>
+        <div class="flex-1 min-h-0 p-2 ${n > 4 ? 'overflow-y-auto' : 'overflow-hidden'}">
+          <div class="grid ${gridClass} gap-2 ${n > 4 ? '' : 'h-full'}">${tiles}</div>
+        </div>`;
+    }
+
+    function viewSetup() {
+      const c = state.checklist;
+      // Deduplicated checklist with plain-English labels + ⓘ tooltips
+      const items = [
+        { key: 'stayAwakeOff', tip: 'setup_stay_awake', title: 'Allow screen to sleep while charging', sub: c.stayAwakeOff ? 'Developer Option "Stay awake" is OFF' : 'Action needed: "Stay awake" is ON', ok: c.stayAwakeOff, critical: true },
+        { key: 'nls', tip: 'setup_tapo_notifs', title: 'Read Tapo cry notifications', sub: c.nls ? 'Enabled for Tapo app' : 'Enable Notification Access', ok: c.nls, critical: true },
+        { key: 'overlay', tip: 'setup_overlay', title: 'Bring live video to the front', sub: c.overlay ? 'Allowed over other apps' : 'Grant display-over-apps access', ok: c.overlay, critical: true },
+        { key: 'notifications', tip: 'setup_wake', title: 'Wake screen for alerts', sub: c.notifications ? 'Full-screen alert wake allowed' : 'Allow notifications & full-screen wake', ok: c.notifications, critical: true },
+        { key: 'battery', tip: 'setup_battery', title: 'Unrestricted background running', sub: c.battery ? 'Battery optimization bypassed' : 'Exempt from battery optimization', ok: c.battery, critical: true },
+        { key: 'dnd', tip: 'setup_dnd', title: 'Do Not Disturb allows wake-ups', sub: c.dnd ? 'Do Not Disturb is off' : 'DND is on — may block full-screen wake', ok: c.dnd, critical: false }
+      ];
+
+      if (state.setupViewEmpty) {
+        return `
+          ${settingsGuardHeader('BabyCam — Welcome', 'live_full')}
+          <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-2xl">📷</div>
+            <div>
+              <h2 class="text-base font-semibold">No Cameras Added Yet</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Scan your home Wi-Fi or enter your Tapo camera details to get started.</p>
+            </div>
+            <div class="flex flex-col w-full max-w-xs gap-2">
+              <button onclick="setScreen('camera_edit')" class="w-full py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">Find Cameras on Wi-Fi</button>
+              <button onclick="state.setupViewEmpty=false; renderAll();" class="w-full py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">Open Setup Checklist</button>
+              <button onclick="setScreen('settings_backup')" class="w-full py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">Restore from Backup File</button>
+            </div>
+          </div>`;
+      }
+
+      return `
+        ${settingsGuardHeader('Setup Checklist', 'live_full')}
+        <div class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+          ${state.showKeystoreBanner ? `
+            <div class="p-2.5 rounded-xl border border-[var(--error)] bg-[var(--card)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-[var(--error)]">⚠ Camera password needs re-entry</span>
+                ${infoBtn('setup_keystore')}
+              </div>
+              <p class="text-[var(--muted-foreground)]">Nursery Crib needs its Camera Account password re-entered after a system update.</p>
+              <button onclick="state.showKeystoreBanner=false; setScreen('camera_edit');" class="px-2.5 py-1 rounded-md bg-[var(--error)] text-white font-medium">Re-enter Password →</button>
+            </div>` : ''}
+
+          <!-- Screen turn-off timer card -->
+          <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-semibold flex items-center gap-1.5">
+                <span>Screen turn-off timer</span>
+                ${infoBtn('setup_timeout')}
+              </div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Currently ${state.osScreenTimeoutLabel} · Android Display Settings</div>
+            </div>
+            <button onclick="showToast('Opened Android Display Settings')" class="shrink-0 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] font-medium">Adjust →</button>
+          </div>
+
+          <!-- Deduplicated Permission Rows -->
+          ${items.map(it => `
+            <div class="p-2.5 rounded-xl border ${!it.ok && it.critical ? 'border-[var(--error)]' : !it.ok ? 'border-[var(--warning)]' : 'border-[var(--border)]'} bg-[var(--card)] flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-semibold flex items-center gap-1.5">
+                  <span class="${it.ok ? 'text-[var(--success)]' : it.critical ? 'text-[var(--error)]' : 'text-[var(--warning)]'}">${it.ok ? '✓' : '●'}</span>
+                  <span class="truncate">${it.title}</span>
+                  ${infoBtn(it.tip)}
+                </div>
+                <div class="text-[var(--muted-foreground)] mt-0.5 truncate">${it.sub}</div>
+              </div>
+              <button onclick="state.checklist.${it.key}=!state.checklist.${it.key}; showToast('Updated: ${it.title}'); renderAll();" class="shrink-0 px-2.5 py-1 rounded-md font-medium ${!it.ok && it.critical ? 'bg-[var(--error)] text-white' : 'border border-[var(--border)] bg-[var(--background)]'}">
+                ${it.ok ? 'Ready' : 'Fix →'}
+              </button>
+            </div>`).join('')}
+
+          <!-- Dismissible Pixel 3 24/7 Charger Tip -->
+          ${state.showChargerTip ? `
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold flex items-center gap-1.5">
+                  <span>🔋 Pixel 3 24/7 charger tip</span>
+                  ${infoBtn('setup_pixel_charger')}
+                </span>
+                <button onclick="state.showChargerTip=false; renderAll();" class="text-[var(--muted-foreground)]">✕</button>
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-snug">Use a cool wired USB-C charger (avoid wireless stands) and set an 80% charge limit in LineageOS Battery Settings if available.</p>
+            </div>` : ''}
+        </div>`;
+    }
+
+    function viewCameras() {
+      return `
+        ${settingsGuardHeader('Cameras (' + state.cameras.length + ')', 'live_full')}
+        <div class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">Enable or disable monitoring per room</span>
+            <button onclick="state.editingCamId=null; setScreen('camera_edit');" class="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">+ Add Camera</button>
+          </div>
+          ${state.cameras.map(cam => {
+            const schedCount = state.schedules.filter(s => s.cameraId === cam.id && s.enabled).length;
+            return `
+              <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm truncate">${cam.name}</div>
+                    <div class="font-mono text-[var(--muted-foreground)]">${cam.host}:${cam.port} · ${cam.mainRes}/${cam.subRes}</div>
+                  </div>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <input type="checkbox" ${cam.enabled ? 'checked' : ''} onchange="toggleCameraEnabled('${cam.id}')" class="accent-[var(--primary)] w-4 h-4" />
+                    <span class="font-medium">${cam.enabled ? 'On' : 'Off'}</span>
+                  </label>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] ${cam.motionOk ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">
+                    ${cam.motionHealth}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)]">
+                    ${cam.ptz ? 'Pan / Tilt' : 'View Only'}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)]">
+                    Tapo: "${cam.tapoName}"
+                  </span>
+                </div>
+                <div class="pt-1.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                  <button onclick="state.selectedScheduleCamId='${cam.id}'; setScreen('schedules');" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] font-medium">Schedules (${schedCount} active)</button>
+                  <div class="flex gap-1.5">
+                    <button onclick="state.editingCamId='${cam.id}'; setScreen('camera_edit');" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">Edit</button>
+                    <button onclick="state.focusedCameraId='${cam.id}'; setScreen('live_full');" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)]">View</button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function toggleCameraEnabled(id) {
+      const cam = getCamera(id);
+      cam.enabled = !cam.enabled;
+      showToast(`${cam.name} ${cam.enabled ? 'enabled' : 'disabled'}`);
+      renderAll();
+    }
+
+    function viewCameraEdit() {
+      const cam = state.editingCamId ? getCamera(state.editingCamId) : {
+        id: 'new', name: '', host: '192.168.1.', port: 2020, user: 'cam_local',
+        tapoName: '', aliases: [], keywords: ['baby crying', 'cry detected'], negKeywords: ['not crying', 'stopped crying']
+      };
+      return `
+        ${settingsGuardHeader(state.editingCamId ? 'Edit Camera' : 'Add Camera', 'cameras')}
+        <div class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <!-- Wi-Fi Scan Box -->
+          <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold flex items-center gap-1.5">Find cameras on Wi-Fi ${infoBtn('cam_scan')}</span>
+              <button onclick="runDiscoveryScan()" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">
+                ${state.discoveryScanning ? 'Scanning...' : 'Scan Wi-Fi'}
+              </button>
+            </div>
+            <div class="space-y-1">
+              ${state.discoveredList.map(d => `
+                <div class="flex items-center justify-between p-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <div>
+                    <div class="font-medium">${d.model}</div>
+                    <div class="font-mono text-[var(--muted-foreground)]">${d.host}:${d.port}</div>
+                  </div>
+                  <button onclick="showToast('Selected ${d.host}:${d.port}')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">${d.known ? 'Added' : 'Use'}</button>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <!-- Core Connection & Account -->
+          <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2.5">
+            <div class="font-semibold">Camera Details</div>
+            <div class="space-y-2">
+              <div>
+                <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-0.5"><span>Room name</span> ${infoBtn('cam_name')}</div>
+                <input value="${cam.name}" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" placeholder="e.g. Nursery Crib" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-0.5"><span>Camera IP</span> ${infoBtn('cam_ip')}</div>
+                  <input value="${cam.host}" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-0.5"><span>Camera port</span> ${infoBtn('cam_port')}</div>
+                  <input value="${cam.port}" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                ${[2020, 80, 8000, 8080].map(p => `<button onclick="showToast('Port set to ${p}${p===2020?' (Tapo)':''}')" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono">${p}${p===2020?' Tapo':''}</button>`).join('')}
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-0.5"><span>Camera Account username &amp; password</span> ${infoBtn('cam_account')}</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input value="${cam.user}" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" placeholder="Username" />
+                  <input type="password" value="••••••••" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" placeholder="Password" />
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="showToast('Connected! Found 1080p HD, 360p SD, Pan/Tilt & Motion alerts')" class="flex-1 py-1.5 rounded-md border border-[var(--primary)] text-[var(--primary)] font-medium bg-[var(--background)]">Test connection &amp; detect video</button>
+                ${infoBtn('cam_test')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Tapo App Matching (Main field) -->
+          <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2">
+            <div class="flex items-center gap-1.5 font-semibold"><span>Camera name in Tapo app</span> ${infoBtn('cam_tapo_name')}</div>
+            <input value="${cam.tapoName || ''}" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" placeholder="e.g. Nursery" />
+          </div>
+
+          <!-- Collapsible Advanced Camera Options -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+            <button onclick="state.camAdvancedOpen=!state.camAdvancedOpen; renderAll();" class="w-full px-3 py-2.5 flex items-center justify-between font-semibold hover:bg-[var(--accent)]">
+              <span>Advanced (custom links &amp; cry phrases)</span>
+              <span class="text-[var(--muted-foreground)]">${state.camAdvancedOpen ? '▴' : '▾'}</span>
+            </button>
+            ${state.camAdvancedOpen ? `
+              <div class="p-3 pt-1 border-t border-[var(--border)] space-y-2.5">
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Custom video stream links (HD / SD)</span> ${infoBtn('cam_custom_rtsp')}</div>
+                  <input value="rtsp://${cam.host}:554/stream1" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono mb-1" />
+                  <input value="rtsp://${cam.host}:554/stream2" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono" />
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Extra Tapo nicknames</span> ${infoBtn('cam_aliases')}</div>
+                  <div class="flex flex-wrap gap-1">${(cam.aliases || []).map(a => `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">${a} ×</span>`).join('') || '<span class="text-[var(--muted-foreground)]">None</span>'}</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Cry alert phrases</span> ${infoBtn('cam_keywords')}</div>
+                  <div class="flex flex-wrap gap-1">${(cam.keywords || []).map(k => `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">${k} ×</span>`).join('')}</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Ignore notifications containing</span> ${infoBtn('cam_neg_keywords')}</div>
+                  <div class="flex flex-wrap gap-1">${(cam.negKeywords || []).map(k => `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${k} ×</span>`).join('')}</div>
+                </div>
+              </div>` : ''}
+          </div>
+
+          <button onclick="showToast('Camera saved (password encrypted on device)'); setScreen('cameras');" class="w-full py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Save Camera</button>
+        </div>`;
+    }
+
+    function runDiscoveryScan() {
+      state.discoveryScanning = true;
+      renderAll();
+      setTimeout(() => {
+        state.discoveryScanning = false;
+        showToast('Found 3 cameras on home Wi-Fi');
+        renderAll();
+      }, 900);
+    }
+
+    // =========================================================================
+    // Screen 6: Per-Camera Schedules + Visual 7-Day × 24h Coverage Strip
+    // =========================================================================
+    function viewSchedules() {
+      const camId = state.selectedScheduleCamId;
+      const list = state.schedules.filter(s => s.cameraId === camId);
+      const editing = state.editingScheduleId ? state.schedules.find(s => s.id === state.editingScheduleId) : null;
+      const coverage = buildWeeklyCoverage(camId);
+      const armedNow = getCurrentArmedSummary(coverage);
+      const nowPct = (NOW_MIN / 1440) * 100;
+
+      const visualStripHtml = `
+        <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2">
+          <!-- Armed-Now Header -->
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5 min-w-0 font-medium">
+              <span class="w-2 h-2 rounded-full shrink-0 ${armedNow.armed ? (armedNow.mode === 'BOTH' ? 'bg-[var(--success)]' : armedNow.mode === 'CRY' ? 'bg-[var(--primary)]' : 'bg-[var(--warning)]') : 'bg-[var(--muted-foreground)]'}"></span>
+              <span class="truncate">${armedNow.text}</span>
+            </div>
+            ${infoBtn('sched_visual')}
+          </div>
+
+          <!-- 24h Time Axis (only 5 clean labels, 12px min) -->
+          <div class="pl-9 flex justify-between text-xs font-mono text-[var(--muted-foreground)] select-none">
+            <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+          </div>
+
+          <!-- 7 Day Rows -->
+          <div class="space-y-1 relative">
+            ${DAYS.map((dCode, dIdx) => {
+              const isToday = dIdx === NOW_DAY_IDX;
+              const segs = coverage.days[dIdx];
+              return `
+                <div class="flex items-center gap-2">
+                  <span class="w-7 shrink-0 text-xs font-mono ${isToday ? 'font-bold text-[var(--primary)]' : 'text-[var(--muted-foreground)]'}">${DAY_SHORT[dCode]}</span>
+                  <div class="flex-1 h-3.5 rounded relative overflow-hidden bg-[var(--background)] border border-[var(--border)]">
+                    <!-- Subtle 6h vertical guides -->
+                    <div class="absolute inset-y-0 left-1/4 w-px bg-[var(--border)] opacity-60 pointer-events-none"></div>
+                    <div class="absolute inset-y-0 left-1/2 w-px bg-[var(--border)] opacity-60 pointer-events-none"></div>
+                    <div class="absolute inset-y-0 left-3/4 w-px bg-[var(--border)] opacity-60 pointer-events-none"></div>
+
+                    ${segs.map((seg, sIdx) => {
+                      const leftPct = (seg.startMin / 1440) * 100;
+                      const widthPct = ((seg.endMin - seg.startMin) / 1440) * 100;
+                      const isInspected = state.inspectedSlot && state.inspectedSlot.dayIdx === dIdx && state.inspectedSlot.startMin === seg.startMin;
+                      const isBeingEdited = editing && seg.scheduleIds.includes(editing.id);
+                      if (seg.mode === 'NONE') {
+                        return `<button type="button" onclick="inspectCoverageSlot(${dIdx},${seg.startMin},${seg.endMin},'NONE',[])" title="Unmonitored ${DAY_SHORT[dCode]} ${fmtMin(seg.startMin)}–${fmtMin(seg.endMin)}" style="left:${leftPct}%;width:${widthPct}%;" class="absolute inset-y-0 cursor-pointer hover:bg-[var(--accent)] opacity-60 ${isInspected ? 'ring-1 ring-inset ring-[var(--primary)]' : ''}"></button>`;
+                      }
+                      const colorClass = seg.mode === 'BOTH' ? 'bg-[var(--success)]' : seg.mode === 'CRY' ? 'bg-[var(--primary)]' : 'bg-[var(--warning)]';
+                      const radiusClass = (seg.startMin === 0 ? 'rounded-l-none' : 'rounded-l-sm') + ' ' + (seg.endMin === 1440 ? 'rounded-r-none' : 'rounded-r-sm');
+                      return `<button type="button" onclick="inspectCoverageSlot(${dIdx},${seg.startMin},${seg.endMin},'${seg.mode}',${JSON.stringify(seg.scheduleIds).replace(/"/g, '&quot;')})" title="${DAY_SHORT[dCode]} ${fmtMin(seg.startMin)}–${fmtMin(seg.endMin)}" style="left:${leftPct}%;width:${widthPct}%;" class="absolute inset-y-0 cursor-pointer ${colorClass} ${radiusClass} ${isBeingEdited ? 'alert-pulse ring-1 ring-white' : ''} ${isInspected ? 'ring-2 ring-inset ring-white' : 'hover:opacity-85'}"></button>`;
+                    }).join('')}
+
+                    <!-- Now vertical indicator -->
+                    <div style="left:${nowPct}%;" class="absolute inset-y-0 pointer-events-none ${isToday ? 'w-0.5 bg-[var(--error)]' : 'w-px bg-[var(--error)] opacity-25'}"></div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+
+          <!-- Legend Footer -->
+          <div class="pt-1.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--primary)] inline-block"></span>Cry</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--warning)] inline-block"></span>Motion</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--success)] inline-block"></span>Both</span>
+            </div>
+            <span class="inline-flex items-center gap-1 font-mono"><span class="w-0.5 h-3 bg-[var(--error)] inline-block"></span>Now</span>
+          </div>
+
+          <!-- Tap-to-Inspect Detail Pill -->
+          ${state.inspectedSlot ? renderInspectedSlotBanner(state.inspectedSlot, camId) : ''}
+        </div>`;
+
+      return `
+        ${settingsGuardHeader('Schedules', 'cameras')}
+        <!-- Camera Tabs -->
+        <div class="shrink-0 px-3 pt-2 pb-1.5 bg-[var(--card)] border-b border-[var(--border)] flex gap-1.5 overflow-x-auto no-scrollbar text-xs">
+          ${state.cameras.map(c => `
+            <button onclick="state.selectedScheduleCamId='${c.id}'; state.editingScheduleId=null; state.inspectedSlot=null; renderAll();" class="px-2.5 py-1 rounded-full whitespace-nowrap border ${c.id === camId ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-medium' : 'bg-[var(--background)] border-[var(--border)]'}">
+              ${c.name}
+            </button>`).join('')}
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+          ${visualStripHtml}
+
+          ${editing ? viewScheduleEditorForm(editing) : `
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Room Schedules (${list.length})</span>
+              <button onclick="addNewSchedule('${camId}')" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">+ New Schedule</button>
+            </div>
+            ${list.length === 0 ? `<div class="p-4 text-center text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">No schedules configured for this camera.</div>` : ''}
+            ${list.map(s => {
+              const overnight = !s.isAllDay && s.start > s.end;
+              const isHighlighted = state.inspectedSlot && state.inspectedSlot.scheduleIds.includes(s.id);
+              return `
+                <div class="p-3 rounded-xl border ${isHighlighted ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]' : 'border-[var(--border)]'} bg-[var(--card)] space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="font-semibold text-sm flex items-center gap-1.5">
+                        <span>${s.name}</span>
+                        ${infoBtn('sched_toggle')}
+                      </div>
+                      <div class="font-mono mt-0.5 text-[var(--muted-foreground)]">${s.isAllDay ? 'All day (24 hours)' : `${s.start} → ${s.end}${overnight ? ' (next morning)' : ''}`}</div>
+                    </div>
+                    <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="toggleSchedule('${s.id}')" class="accent-[var(--primary)] w-4 h-4 mt-0.5" />
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    ${DAYS.map(d => `
+                      <span class="px-1.5 py-0.5 rounded text-xs font-mono ${s.days.includes(d) ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)]'}">${DAY_SHORT[d].slice(0,2)}</span>`).join('')}
+                  </div>
+                  <div class="flex items-center justify-between pt-1.5 border-t border-[var(--border)]">
+                    <div class="flex gap-1.5">
+                      ${s.triggers.includes('TAPO_BABY_CRY') ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">Baby cry (Tapo)</span>` : ''}
+                      ${s.triggers.includes('ONVIF_MOTION') ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)]">Camera motion</span>` : ''}
+                    </div>
+                    <button onclick="state.editingScheduleId='${s.id}'; renderAll();" class="px-2.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-medium">Edit</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          `}
+        </div>`;
+    }
+
+    function inspectCoverageSlot(dayIdx, startMin, endMin, mode, scheduleIds) {
+      state.inspectedSlot = { dayIdx, startMin, endMin, mode, scheduleIds };
+      renderAll();
+    }
+
+    function renderInspectedSlotBanner(slot, camId) {
+      const dayLabel = DAY_SHORT[DAYS[slot.dayIdx]];
+      const range = `${dayLabel} ${fmtMin(slot.startMin)}–${fmtMin(slot.endMin)}`;
+      if (slot.mode === 'NONE') {
+        return `
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+            <span class="text-[var(--muted-foreground)] truncate"><strong>${range}</strong> · Unmonitored gap</span>
+            <button onclick="addNewScheduleFromGap('${camId}', ${slot.dayIdx}, ${slot.startMin}, ${slot.endMin})" class="shrink-0 px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">+ Cover</button>
+          </div>`;
+      }
+      const names = slot.scheduleIds.map(id => (state.schedules.find(s => s.id === id) || {}).name).filter(Boolean).join(' + ');
+      const triggerText = slot.mode === 'BOTH' ? 'Cry + Motion' : slot.mode === 'CRY' ? 'Baby Cry' : 'Motion';
+      return `
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--primary)] flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0 truncate">
+            <strong>${range}</strong> · ${names} (${triggerText})
+          </div>
+          <button onclick="state.editingScheduleId='${slot.scheduleIds[0]}'; renderAll();" class="shrink-0 px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Edit →</button>
+        </div>`;
+    }
+
+    function addNewScheduleFromGap(camId, dayIdx, startMin, endMin) {
+      const id = 's-' + Date.now();
+      const st = fmtMin(startMin === 1440 ? 0 : startMin);
+      const en = fmtMin(endMin === 1440 ? 0 : endMin);
+      const isAllDay = (startMin === 0 && endMin === 1440);
+      state.schedules.push({
+        id, cameraId: camId, name: `${DAY_SHORT[DAYS[dayIdx]]} Coverage`, enabled: true,
+        days: [DAYS[dayIdx]], start: isAllDay ? '00:00' : st, end: isAllDay ? '00:00' : en,
+        isAllDay, triggers: ['TAPO_BABY_CRY']
+      });
+      state.inspectedSlot = null;
+      state.editingScheduleId = id;
+      renderAll();
+    }
+
+    function viewScheduleEditorForm(s) {
+      const invalidTimes = !s.isAllDay && s.start === s.end;
+      const overnight = !s.isAllDay && s.start > s.end;
+      return `
+        <div class="p-3 rounded-xl border border-[var(--primary)] bg-[var(--card)] space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sm">Edit Schedule (strip above updates live)</span>
+            <button onclick="state.editingScheduleId=null; renderAll();" class="text-[var(--muted-foreground)]">✕ Close</button>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-0.5"><span>Schedule name</span> ${infoBtn('sched_name')}</div>
+            <input value="${s.name}" oninput="updateSched('${s.id}','name',this.value)" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]" />
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Starts on days</span> ${infoBtn('sched_days')}</div>
+            <div class="flex flex-wrap gap-1">
+              ${DAYS.map(d => `
+                <button onclick="toggleSchedDay('${s.id}','${d}')" class="px-2 py-1 rounded-md font-mono border ${s.days.includes(d) ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)]'}">${DAY_SHORT[d]}</button>`).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" ${s.isAllDay ? 'checked' : ''} onchange="updateSched('${s.id}','isAllDay',this.checked); renderAll();" class="accent-[var(--primary)]" />
+              <span>All day (24 hours)</span>
+            </label>
+            ${infoBtn('sched_allday')}
+          </div>
+          ${!s.isAllDay ? `
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-1.5 text-[var(--muted-foreground)]"><span>Start &amp; End time</span> ${infoBtn('sched_times')}</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="time" value="${s.start}" onchange="updateSched('${s.id}','start',this.value); renderAll();" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+                <input type="time" value="${s.end}" onchange="updateSched('${s.id}','end',this.value); renderAll();" class="w-full px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono" />
+              </div>
+              ${invalidTimes ? `<div class="text-[var(--error)]">Start and end times cannot be identical unless All day is checked.</div>` : ''}
+              ${overnight ? `<div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">Overnight: e.g. Mon ${s.start} runs through Tue ${s.end}.</div>` : ''}
+            </div>` : ''}
+          <div>
+            <div class="flex items-center gap-1.5 text-[var(--muted-foreground)] mb-1"><span>Alert triggers</span> ${infoBtn('sched_triggers')}</div>
+            <div class="flex gap-3">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" ${s.triggers.includes('TAPO_BABY_CRY') ? 'checked' : ''} onchange="toggleSchedTrigger('${s.id}','TAPO_BABY_CRY')" class="accent-[var(--primary)]" />
+                <span>Baby cry (Tapo)</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" ${s.triggers.includes('ONVIF_MOTION') ? 'checked' : ''} onchange="toggleSchedTrigger('${s.id}','ONVIF_MOTION')" class="accent-[var(--primary)]" />
+                <span>Camera motion</span>
+              </label>
+            </div>
+          </div>
+          <button ${invalidTimes || s.days.length===0 || s.triggers.length===0 ? 'disabled' : ''} onclick="state.editingScheduleId=null; showToast('Schedule saved'); renderAll();" class="w-full py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold disabled:opacity-40">Save Schedule</button>
+        </div>`;
+    }
+
+    function toggleSchedule(id) {
+      const s = state.schedules.find(x => x.id === id);
+      s.enabled = !s.enabled;
+      showToast(`"${s.name}" ${s.enabled ? 'turned on' : 'turned off'}`);
+      renderAll();
+    }
+    function updateSched(id, key, val) {
+      const s = state.schedules.find(x => x.id === id);
+      s[key] = val;
+    }
+    function toggleSchedDay(id, d) {
+      const s = state.schedules.find(x => x.id === id);
+      s.days = s.days.includes(d) ? s.days.filter(x => x !== d) : [...s.days, d];
+      renderAll();
+    }
+    function toggleSchedTrigger(id, t) {
+      const s = state.schedules.find(x => x.id === id);
+      s.triggers = s.triggers.includes(t) ? s.triggers.filter(x => x !== t) : [...s.triggers, t];
+      renderAll();
+    }
+    function addNewSchedule(camId) {
+      const id = 's-' + Date.now();
+      state.schedules.push({ id, cameraId: camId, name: 'New Schedule', enabled: true, days: ['MON','TUE','WED','THU','FRI'], start: '21:00', end: '06:30', isAllDay: false, triggers: ['TAPO_BABY_CRY'] });
+      state.editingScheduleId = id;
+      renderAll();
+    }
+
+    function viewAlertLog() {
+      const logs = state.alertLogs.filter(l => {
+        if (state.alertLogFilter === 'WOKE') return l.outcomeKind === 'WOKE';
+        if (state.alertLogFilter === 'SUPPRESSED') return l.outcomeKind === 'SUPPRESSED';
+        if (state.alertLogFilter === 'UNMATCHED') return l.outcomeKind === 'UNMATCHED';
+        return true;
+      });
+      const pickerLog = state.pickerLogId ? state.alertLogs.find(l => l.id === state.pickerLogId) : null;
+
+      return `
+        ${settingsGuardHeader('Recent Alert Log', 'live_full')}
+        <div class="shrink-0 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <div class="flex gap-1 overflow-x-auto no-scrollbar">
+            ${[['ALL','All'],['WOKE','Woke'],['SUPPRESSED','Ignored'],['UNMATCHED','Unmatched']].map(([k,lbl]) => `
+              <button onclick="state.alertLogFilter='${k}'; renderAll();" class="px-2 py-0.5 rounded-full border ${state.alertLogFilter===k ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)]'}">${lbl}</button>`).join('')}
+          </div>
+          <button onclick="state.alertLogs=[]; showToast('Alert log cleared'); renderAll();" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">Clear Log</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
+          ${pickerLog ? viewTextPickerSheet(pickerLog) : ''}
+          ${logs.map(l => `
+            <div onclick="${l.rawTitle || l.rawText ? `state.pickerLogId=${l.id}; state.pickerSelectedChip=null; renderAll();` : ''}" class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1 ${l.rawTitle || l.rawText ? 'cursor-pointer hover:border-[var(--primary)]' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold">${l.camName || 'Unmatched Tapo'}</span>
+                <span class="font-mono text-[var(--muted-foreground)]">${l.time}</span>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-medium">${l.outcome}</span>
+                <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${l.type}</span>
+              </div>
+              <div class="text-[var(--muted-foreground)]">${l.reason}</div>
+              ${l.rawTitle || l.rawText ? `<div class="pt-1 text-[var(--link)] font-medium">Tap to pick camera name or cry phrase →</div>` : ''}
+            </div>`).join('')}
+          ${logs.length === 0 ? `<div class="p-4 text-center text-[var(--muted-foreground)]">No alert entries in this filter.</div>` : ''}
+        </div>`;
+    }
+
+    function viewTextPickerSheet(l) {
+      const chips = [
+        l.rawTitle && { src: 'Title', val: l.rawTitle },
+        l.rawText && { src: 'Message', val: l.rawText },
+        l.rawSubText && { src: 'App', val: l.rawSubText },
+        ...(l.rawLines || []).map(line => ({ src: 'Line', val: line }))
+      ].filter(Boolean);
+      const sel = state.pickerSelectedChip;
+      const isTooGeneric = sel && ['tapo', 'detected', 'alert'].includes(sel.toLowerCase());
+
+      return `
+        <div class="p-3 rounded-xl border-2 border-[var(--primary)] bg-[var(--card)] space-y-2.5 mb-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">Pick Text from Tapo Notification</span>
+            <button onclick="state.pickerLogId=null; renderAll();" class="text-[var(--muted-foreground)]">✕</button>
+          </div>
+          <p class="text-[var(--muted-foreground)]">Tap any text below to teach BabyCam your camera name or cry alert phrase:</p>
+          <div class="flex flex-wrap gap-1.5">
+            ${chips.map(ch => `
+              <button onclick="state.pickerSelectedChip='${ch.val.replace(/'/g,"\\'")}'; renderAll();" class="px-2 py-1 rounded-lg border text-left ${sel===ch.val ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)]'}">
+                <span class="opacity-70">${ch.src}:</span> ${ch.val}
+              </button>`).join('')}
+          </div>
+          ${sel ? `
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="font-medium">Selected: "${sel}"</div>
+              ${isTooGeneric
+                ? `<div class="text-[var(--warning)]">⚠ Matches 4/5 recent Tapo notifications — too generic, may cause false wake-ups.</div>`
+                : `<div class="text-[var(--success)]">✓ Matches 1 recent notification cleanly.</div>`}
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button onclick="showToast('Set Tapo room name = ${sel}'); state.pickerLogId=null; renderAll();" class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Use as Room Name</button>
+                <button onclick="showToast('Added nickname: ${sel}'); state.pickerLogId=null; renderAll();" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">Add Nickname</button>
+                <button onclick="showToast('Added cry phrase: ${sel}'); state.pickerLogId=null; renderAll();" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">Add Cry Phrase</button>
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    function viewSettingsBackup() {
+      const p = state.prefs;
+      return `
+        ${settingsGuardHeader('Settings', 'live_full')}
+        <div class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <!-- Navigation Shortcuts -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="setScreen('setup')" class="p-2 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Checklist</button>
+            <button onclick="setScreen('cameras')" class="p-2 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Cameras</button>
+            <button onclick="setScreen('schedules')" class="p-2 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Schedules</button>
+          </div>
+
+          <!-- Core Monitoring Settings (Plain English + ⓘ on every row) -->
+          <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2.5">
+            <div class="font-semibold">Monitoring</div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5"><span>Monitor for alerts</span> ${infoBtn('set_monitor')}</span>
+              <input type="checkbox" ${p.monitoringEnabled ? 'checked' : ''} onchange="state.prefs.monitoringEnabled=this.checked; renderAll();" class="accent-[var(--primary)] w-4 h-4" />
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5"><span>Screen turn-off timer</span> ${infoBtn('set_timeout')}</span>
+              <button onclick="showToast('Opened Android Display Settings')" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium">${state.osScreenTimeoutLabel} →</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5"><span>Default Split View audio</span> ${infoBtn('set_split_audio')}</span>
+              <select onchange="state.prefs.defaultSplitAudioCamId=this.value" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">
+                ${state.cameras.map(c => `<option value="${c.id}" ${c.id===p.defaultSplitAudioCamId?'selected':''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="text-[var(--muted-foreground)] pt-1.5 border-t border-[var(--border)] leading-snug">
+              Screen brightness, speaker volume, and sleep timer follow your phone's Android settings. Alerts never play an extra chime—only live room audio.
+            </div>
+          </div>
+
+          <!-- Backup & Restore -->
+          <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold flex items-center gap-1.5"><span>Backup &amp; Restore</span> ${infoBtn('set_backup')}</span>
+              <span class="text-[var(--muted-foreground)]">Local file</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${state.backupEncrypt ? 'checked' : ''} onchange="state.backupEncrypt=this.checked; renderAll();" class="accent-[var(--primary)]" />
+                <span>Include camera passwords</span>
+              </label>
+              ${infoBtn('set_backup_pass')}
+            </div>
+
+            ${state.backupEncrypt
+              ? `<input type="password" placeholder="Choose a passphrase to lock passwords..." class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)]" />`
+              : `<div class="text-[var(--muted-foreground)]">Passwords will be omitted (you'll re-enter them after restoring).</div>`}
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="showToast('Saved local backup file (${state.backupEncrypt ? 'passwords locked' : 'passwords omitted'})')" class="py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Export Backup</button>
+              <button onclick="state.backupImportPreview=!state.backupImportPreview; renderAll();" class="py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium">Import Backup</button>
+            </div>
+
+            ${state.backupImportPreview ? `
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--primary)] space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold">Import Preview (Ready)</span>
+                  ${infoBtn('set_import_merge')}
+                </div>
+                <div class="text-[var(--muted-foreground)]">4 cameras · 5 schedules · 1 matching camera already on this phone (<code>192.168.1.50</code>).</div>
+                <div class="flex gap-2">
+                  <button onclick="state.backupImportMode='MERGE'; renderAll();" class="flex-1 py-1 rounded border ${state.backupImportMode==='MERGE'?'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]':'border-[var(--border)]'}">Merge</button>
+                  <button onclick="state.backupImportMode='REPLACE'; renderAll();" class="flex-1 py-1 rounded border ${state.backupImportMode==='REPLACE'?'border-[var(--error)] bg-[var(--error)] text-white':'border-[var(--border)]'}">Replace all</button>
+                </div>
+                <button onclick="state.backupImportPreview=false; showToast('Backup imported (${state.backupImportMode === 'MERGE' ? 'Merged with current setup' : 'Replaced everything'})'); renderAll();" class="w-full py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Confirm ${state.backupImportMode === 'MERGE' ? 'Merge' : 'Replace'}</button>
+              </div>` : ''}
+          </div>
+
+          <!-- Collapsible Advanced Section -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+            <button onclick="state.settingsAdvancedOpen=!state.settingsAdvancedOpen; renderAll();" class="w-full px-3 py-2.5 flex items-center justify-between font-semibold hover:bg-[var(--accent)]">
+              <span>Advanced</span>
+              <span class="text-[var(--muted-foreground)]">${state.settingsAdvancedOpen ? '▴' : '▾'}</span>
+            </button>
+            ${state.settingsAdvancedOpen ? `
+              <div class="p-3 pt-2 border-t border-[var(--border)] space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5"><span>Repeat-alert cooldown</span> ${infoBtn('set_cooldown')}</span>
+                  <select onchange="state.prefs.debounceSec=Number(this.value); renderAll();" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono">
+                    ${[5, 10, 15, 30, 60].map(v => `<option value="${v}" ${p.debounceSec===v?'selected':''}>${v}s</option>`).join('')}
+                  </select>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5"><span>Tapo app ID</span> ${infoBtn('set_tapo_pkg')}</span>
+                  <input value="${p.tapoPackage}" class="w-36 px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-right" />
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5"><span>Keep phone awake in background</span> ${infoBtn('set_cpu_wake')}</span>
+                  <input type="checkbox" ${p.keepAwakeInBg ? 'checked' : ''} onchange="state.prefs.keepAwakeInBg=this.checked; renderAll();" class="accent-[var(--primary)] w-4 h-4" />
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5"><span>Log grouped Tapo notifications</span> ${infoBtn('set_log_grouped')}</span>
+                  <input type="checkbox" ${p.logGroupedSummaries ? 'checked' : ''} onchange="state.prefs.logGroupedSummaries=this.checked; renderAll();" class="accent-[var(--primary)] w-4 h-4" />
+                </div>
+              </div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function settingsGuardHeader(title, backScreen) {
+      return `
+        <div class="shrink-0 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <button onclick="setScreen('${backScreen}')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">← Back</button>
+            <span class="font-semibold truncate">${title}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-[var(--warning)] text-white font-medium shrink-0" title="Auto-wake paused &amp; video streams released while editing">Editing</span>
+        </div>`;
+    }
+
+    // =========================================================================
+    // Studio Chrome (Screen List, Sim Bar, Spec Panel)
+    // =========================================================================
+    function renderChrome() {
+      document.getElementById('btnPortrait').className = `px-2.5 py-1 rounded-md font-medium transition-colors ${state.orientation==='portrait' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+      document.getElementById('btnLandscape').className = `px-2.5 py-1 rounded-md font-medium transition-colors ${state.orientation==='landscape' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+
+      const idx = SCREENS.findIndex(s => s.id === state.screenId);
+      document.getElementById('screenCounter').textContent = `${idx + 1} / ${SCREENS.length}`;
+
+      const desk = document.getElementById('desktopScreenList');
+      const mob = document.getElementById('mobileScreenTabs');
+      desk.innerHTML = SCREENS.map(s => `
+        <button onclick="setScreen('${s.id}')" class="w-full text-left px-2.5 py-2 rounded-lg text-xs transition-colors flex items-center justify-between ${s.id===state.screenId ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'hover:bg-[var(--accent)] text-[var(--foreground)]'}">
+          <span class="truncate">${s.short}</span>
+          ${s.id===state.screenId ? '<span>●</span>' : ''}
+        </button>`).join('');
+      mob.innerHTML = SCREENS.map(s => `
+        <button onclick="setScreen('${s.id}')" class="px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap border ${s.id===state.screenId ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold' : 'bg-[var(--background)] border-[var(--border)]'}">${s.short}</button>`).join('');
+
+      const sim = document.getElementById('simBar');
+      if (state.screenId === 'live_full' || state.screenId === 'live_split') {
+        sim.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-[var(--muted-foreground)]">Simulate:</span>
+            <button onclick="triggerMultiCamAlert('cam-2','TAPO_BABY_CRY')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Cam 2 Cry</button>
+            <button onclick="triggerMultiCamAlert('cam-3','ONVIF_MOTION')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Cam 3 Motion</button>
+            <button onclick="toggleStallDemo()" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">${state.stalledCamId ? 'Clear Stall' : 'Stall (>5s)'}</button>
+            <button onclick="simulateOsScreenOff()" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">OS Idle → Screen Off</button>
+          </div>
+          ${state.screenId === 'live_split' ? `
+            <div class="flex items-center gap-1">
+              <span class="text-[var(--muted-foreground)]">Cams:</span>
+              ${[2,3,4,7].map(n => `<button onclick="state.splitCameraCount=${n}; renderAll();" class="px-2 py-0.5 rounded border ${state.splitCameraCount===n ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)]'}">${n}</button>`).join('')}
+            </div>` : `
+            <span class="font-mono text-[var(--muted-foreground)]">Pixel 3 · 393dp</span>`}`;
+      } else if (state.screenId === 'setup') {
+        sim.innerHTML = `
+          <span class="text-[var(--muted-foreground)]">Preview:</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="state.setupViewEmpty=false; renderAll();" class="px-2 py-1 rounded border ${!state.setupViewEmpty?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'bg-[var(--background)] border-[var(--border)]'}">Checklist</button>
+            <button onclick="state.setupViewEmpty=true; renderAll();" class="px-2 py-1 rounded border ${state.setupViewEmpty?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'bg-[var(--background)] border-[var(--border)]'}">0-Cam Empty</button>
+            <button onclick="state.showKeystoreBanner=!state.showKeystoreBanner; renderAll();" class="px-2 py-1 rounded border ${state.showKeystoreBanner?'border-[var(--error)] text-[var(--error)]':'border-[var(--border)] bg-[var(--background)]'}">Keystore Alert</button>
+          </div>`;
+      } else {
+        sim.innerHTML = `
+          <span class="text-[var(--muted-foreground)]">Tap any <strong>ⓘ</strong> icon for plain-English help</span>
+          <button onclick="triggerMultiCamAlert('cam-2','TAPO_BABY_CRY')" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Test Alert (Guarded)</button>`;
+      }
+      renderSpec();
+    }
+
+    function renderSpec() {
+      const s = SCREENS.find(x => x.id === state.screenId);
+      const specs = {
+        live_full: {
+          reqs: [
+            'Mark 2/3: Collapsible PTZ button (hidden when view-only) + tappable Camera Quick-Switch Cards',
+            'Pixel 3 OLED: Zero FLAG_KEEP_SCREEN_ON — Android manages screen timeout; zero cutout obstruction in Landscape',
+            'R1/R2: Auto HD in full-screen + manual HD/SD cycle (locked while recording)',
+            'R4/R5: Auto-unmute on wake, untouched system brightness/volume, Snapshot & MP4 recording'
+          ],
+          tryIt: 'Tap "🕹 PTZ" to expand pan/tilt controls, tap any Camera Card to switch, or click "OS Idle → Screen Off" in the Simulator Bar to test waking straight from a black OLED screen on a Tapo Cry alert.'
+        },
+        live_split: {
+          reqs: [
+            'Pixel 3 SDM845: Venus VPU easily decodes 6–8 SD streams; 4 GB RAM stays lean by tearing down streams on screen-off',
+            'R1/R2: Adaptive grid for 2 / 3 / 4 / 7 cameras (alerting cameras pinned to top on >6)',
+            'R3/R4: Single-camera audio focus (1 AudioTrack max) + 30s Baby Cry priority dwell over Motion'
+          ],
+          tryIt: 'Switch camera count (2 / 3 / 4 / 7) and toggle Portrait/Landscape.'
+        },
+        setup: {
+          reqs: [
+            'Mark 3: Deduplicated "Allow screen to sleep while charging" (#1 row) + plain-English copy + ⓘ tooltips on every item',
+            'Mark 3: Conditional Keystore banner (hidden unless broken) + dismissible Pixel 3 wired-charger / 80% cap tip',
+            'Pixel 3 OLED: Screen turn-off timer card reminds to turn off Always-On Display'
+          ],
+          tryIt: 'Tap any ⓘ icon, click "Fix →" on row #1, or toggle "Keystore Alert" in the top bar to preview the conditional OTA recovery banner.'
+        },
+        cameras: {
+          reqs: [
+            'Mark 3: Plain-English motion status ("Motion alerts: Active (9s ago)" instead of "PullPoint")',
+            'R2/E3: Simple per-camera On/Off switch only (zero snooze or force-active overrides)'
+          ],
+          tryIt: 'Toggle cameras On/Off, open Schedules, or tap Edit.'
+        },
+        camera_edit: {
+          reqs: [
+            'Mark 3: Plain-English labels + ⓘ info icon on every field',
+            'Mark 3: Power-user fields (Custom RTSP links, Extra nicknames, Cry phrases, Ignore phrases) neatly tucked under collapsible "Advanced"'
+          ],
+          tryIt: 'Tap any ⓘ icon, expand "Advanced", or click "Scan Wi-Fi" and "Test connection & detect video".'
+        },
+        schedules: {
+          reqs: [
+            'Mark 3: Compact 7-Day × 24h Weekly Coverage Strip (~168px) projects exact start-day overnight wraps & overlaps live',
+            'Mark 3: Color-coded Cry (blue), Motion (amber), Both (green) + live "Armed now" header & vertical "Now" marker',
+            'Mark 3: Tap any colored bar to inspect/edit; tap any blank gap to "+ Cover"; live updates as you edit days/times!',
+            'Mark 3: Plain-English labels + ⓘ tooltips on every schedule control'
+          ],
+          tryIt: 'Tap any colored bar or blank white gap on the Weekly Coverage Strip! Then tap Edit on "Weeknight Sleep" and toggle "Sun" off/on to watch Monday 00:00–07:00 disappear and reappear live!'
+        },
+        alert_log: {
+          reqs: [
+            'Mark 3: Plain-English outcomes ("Woke screen", "Split view", "Outside schedule", "Paused (editing)")',
+            'R5: Clear Log + 1-Tap Text Picker with live generic-word warning'
+          ],
+          tryIt: 'Tap the "Unmatched" Tapo entry to open the 1-Tap Text Picker.'
+        },
+        settings_backup: {
+          reqs: [
+            'Mark 3: Plain-English labels + ⓘ tooltips on every setting; zero crypto/Android jargon',
+            'Mark 3: Technical knobs (Repeat-alert cooldown, Tapo app ID, Keep phone awake in background, Log grouped Tapo notifications) tucked under collapsible "Advanced"',
+            'Pixel 3 Power Architecture: CPU WakeLock auto-managed for Camera Motion; manual "Keep phone awake in background" stays OFF by default for Cry-only'
+          ],
+          tryIt: 'Tap every ⓘ icon, expand "Advanced", toggle "Include camera passwords", or click "Import Backup".'
+        }
+      }[state.screenId];
+
+      document.getElementById('specPanel').innerHTML = `
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Mark 3 Screen Spec</div>
+          <h2 class="text-sm font-semibold mt-1">${s.title}</h2>
+          <div class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5">Route: ${s.route}</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="font-semibold mb-1">Try Interacting</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${specs.tryIt}</p>
+        </div>
+        <div>
+          <div class="font-semibold mb-1.5">What's New / Covered</div>
+          <ul class="space-y-1.5 text-[var(--muted-foreground)] list-disc pl-4">
+            ${specs.reqs.map(r => `<li>${r}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="pt-2 border-t border-[var(--border)] text-[var(--muted-foreground)]">
+          <div><strong class="text-[var(--foreground)]">Target:</strong> Pixel 3 (blueline · Android 15)</div>
+          <div><strong class="text-[var(--foreground)]">FSM:</strong> <code>${state.fsmState}</code></div>
+          <div><strong class="text-[var(--foreground)]">Orientation:</strong> ${state.orientation}</div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // Animated Night-Vision Camera Canvas Renderer
+    // =========================================================================
+    let animTick = 0;
+    function drawAllCanvases() {
+      const canvases = document.querySelectorAll('canvas[data-cam-canvas]');
+      canvases.forEach((canvas, idx) => {
+        const camId = canvas.getAttribute('data-cam-canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const stalled = state.stalledCamId === camId;
+        const t = stalled ? 0 : animTick;
+        const px = camId === state.focusedCameraId ? state.ptzOffset.x : 0;
+        const py = camId === state.focusedCameraId ? state.ptzOffset.y : 0;
+
+        const grad = ctx.createRadialGradient(w * 0.5 + px, h * 0.45 + py, 16, w * 0.5, h * 0.5, w * 0.72);
+        grad.addColorStop(0, '#2a382e');
+        grad.addColorStop(0.65, '#141c17');
+        grad.addColorStop(1, '#090d0a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(px, py);
+
+        ctx.strokeStyle = 'rgba(180, 220, 190, 0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.12, h * 0.1); ctx.lineTo(w * 0.12, h * 0.75);
+        ctx.moveTo(w * 0.12, h * 0.75); ctx.lineTo(w * 0.92, h * 0.75);
+        ctx.stroke();
+
+        const cx = w * 0.5;
+        const cy = h * 0.56;
+        const cw = w * 0.56;
+        const ch = h * 0.36;
+        ctx.fillStyle = 'rgba(200, 235, 210, 0.08)';
+        ctx.strokeStyle = 'rgba(200, 235, 210, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx - cw/2, cy - ch/2, cw, ch);
+        ctx.strokeRect(cx - cw/2, cy - ch/2, cw, ch);
+
+        for (let i = 1; i < 9; i++) {
+          const sx = (cx - cw/2) + (cw / 9) * i;
+          ctx.beginPath();
+          ctx.moveTo(sx, cy - ch/2);
+          ctx.lineTo(sx, cy + ch/2);
+          ctx.stroke();
+        }
+
+        const breath = Math.sin(t * 0.06 + idx) * 2.5;
+        ctx.fillStyle = 'rgba(220, 245, 225, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(cx + 6, cy + 4, cw * 0.22, ch * 0.20 + breath * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx - cw * 0.17, cy + 1, ch * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(225, 245, 230, 0.75)';
+        ctx.font = '12px monospace';
+        const sec = String(Math.floor((Date.now() / 1000) % 60)).padStart(2, '0');
+        ctx.fillText(`IR · 2026-12-30 21:42:${sec}`, 10, h - 42);
+      });
+    }
+
+    function renderAll() {
+      renderChrome();
+      renderScreen();
+    }
+
+    setInterval(() => {
+      if (state.recordingCamId && !state.waitingKeyframe) state.recordingSeconds++;
+      if (state.cryPriorityDwellSec > 0) state.cryPriorityDwellSec--;
+      if (state.screenId === 'live_full' || state.screenId === 'live_split') renderScreen();
+    }, 1000);
+
+    function animLoop() {
+      animTick++;
+      if (state.screenId === 'live_full' || state.screenId === 'live_split') drawAllCanvases();
+      requestAnimationFrame(animLoop);
+    }
+
+    window.addEventListener('themechange', renderAll);
+    renderAll();
+    requestAnimationFrame(animLoop);
+  </script>
+</body>
+</html>

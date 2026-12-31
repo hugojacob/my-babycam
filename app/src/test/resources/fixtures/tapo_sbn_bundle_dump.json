@@ -1,0 +1,57 @@
+{
+  "samples": [
+    {
+      "name": "single_camera_baby_cry",
+      "key": "0|com.tplink.iot|101|null|10050",
+      "packageName": "com.tplink.iot",
+      "postTimeMs": 1735600000000,
+      "flags": 16,
+      "extras": {
+        "android.title": "Nursery",
+        "android.text": "Baby Crying detected at 02:14",
+        "android.bigText": "Nursery detected Baby Crying at 02:14 AM.",
+        "android.subText": "Tapo Care",
+        "android.textLines": []
+      }
+    },
+    {
+      "name": "multi_camera_inbox_bundle",
+      "key": "0|com.tplink.iot|102|null|10050",
+      "packageName": "com.tplink.iot",
+      "postTimeMs": 1735600010000,
+      "flags": 16,
+      "extras": {
+        "android.title": "2 new alerts",
+        "android.text": "Nursery: Baby Crying",
+        "android.subText": "Tapo",
+        "android.textLines": [
+          "Nursery: Baby Crying",
+          "Bedroom: Cry Detected"
+        ]
+      }
+    },
+    {
+      "name": "group_summary",
+      "key": "0|com.tplink.iot|g|group_alerts|10050",
+      "packageName": "com.tplink.iot",
+      "postTimeMs": 1735600020000,
+      "flags": 512,
+      "extras": {
+        "android.title": "Tapo",
+        "android.summaryText": "2 notifications",
+        "android.text": "Tapo summary"
+      }
+    },
+    {
+      "name": "ongoing_foreground_status",
+      "key": "0|com.tplink.iot|1|null|10050",
+      "packageName": "com.tplink.iot",
+      "postTimeMs": 1735600030000,
+      "flags": 2,
+      "extras": {
+        "android.title": "Tapo Live",
+        "android.text": "Monitoring Nursery"
+      }
+    }
+  ]
+}

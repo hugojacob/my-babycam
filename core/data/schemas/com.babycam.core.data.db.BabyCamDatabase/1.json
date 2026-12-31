@@ -1,0 +1,460 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "d84077f83bcf7f9de853688fdb709540",
+    "entities": [
+      {
+        "tableName": "cameras",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `displayName` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `host` TEXT NOT NULL, `onvifPort` INTEGER NOT NULL, `username` TEXT NOT NULL, `requiresPasswordReentry` INTEGER NOT NULL, `clockOffsetMs` INTEGER NOT NULL, `mainStreamUri` TEXT NOT NULL, `subStreamUri` TEXT NOT NULL, `mainProfileToken` TEXT, `subProfileToken` TEXT, `ptzSupported` INTEGER NOT NULL, `ptzProfileToken` TEXT, `ptzTimeoutSupported` INTEGER NOT NULL, `ptzPanMin` REAL NOT NULL, `ptzPanMax` REAL NOT NULL, `ptzTiltMin` REAL NOT NULL, `ptzTiltMax` REAL NOT NULL, `onvifMotionSupported` INTEGER NOT NULL, `tapoCameraName` TEXT NOT NULL, `tapoAliasesJson` TEXT NOT NULL, `tapoKeywordsJson` TEXT NOT NULL, `tapoNegativeKeywordsJson` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "host",
+            "columnName": "host",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onvifPort",
+            "columnName": "onvifPort",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "username",
+            "columnName": "username",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requiresPasswordReentry",
+            "columnName": "requiresPasswordReentry",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clockOffsetMs",
+            "columnName": "clockOffsetMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mainStreamUri",
+            "columnName": "mainStreamUri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subStreamUri",
+            "columnName": "subStreamUri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mainProfileToken",
+            "columnName": "mainProfileToken",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "subProfileToken",
+            "columnName": "subProfileToken",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ptzSupported",
+            "columnName": "ptzSupported",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ptzProfileToken",
+            "columnName": "ptzProfileToken",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ptzTimeoutSupported",
+            "columnName": "ptzTimeoutSupported",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ptzPanMin",
+            "columnName": "ptzPanMin",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ptzPanMax",
+            "columnName": "ptzPanMax",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ptzTiltMin",
+            "columnName": "ptzTiltMin",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ptzTiltMax",
+            "columnName": "ptzTiltMax",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onvifMotionSupported",
+            "columnName": "onvifMotionSupported",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tapoCameraName",
+            "columnName": "tapoCameraName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tapoAliasesJson",
+            "columnName": "tapoAliasesJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tapoKeywordsJson",
+            "columnName": "tapoKeywordsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tapoNegativeKeywordsJson",
+            "columnName": "tapoNegativeKeywordsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_cameras_sortOrder",
+            "unique": false,
+            "columnNames": [
+              "sortOrder"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cameras_sortOrder` ON `${TABLE_NAME}` (`sortOrder`)"
+          },
+          {
+            "name": "index_cameras_host_onvifPort",
+            "unique": true,
+            "columnNames": [
+              "host",
+              "onvifPort"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_cameras_host_onvifPort` ON `${TABLE_NAME}` (`host`, `onvifPort`)"
+          }
+        ]
+      },
+      {
+        "tableName": "camera_credentials",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cameraId` TEXT NOT NULL, `encryptedPasswordBase64` TEXT NOT NULL, `passwordIvBase64` TEXT NOT NULL, PRIMARY KEY(`cameraId`), FOREIGN KEY(`cameraId`) REFERENCES `cameras`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "cameraId",
+            "columnName": "cameraId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encryptedPasswordBase64",
+            "columnName": "encryptedPasswordBase64",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "passwordIvBase64",
+            "columnName": "passwordIvBase64",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cameraId"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cameras",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "cameraId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "camera_schedules",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `cameraId` TEXT NOT NULL, `name` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `activeDaysMask` INTEGER NOT NULL, `startMinuteOfDay` INTEGER NOT NULL, `endMinuteOfDay` INTEGER NOT NULL, `isAllDay` INTEGER NOT NULL, `triggersMask` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`cameraId`) REFERENCES `cameras`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cameraId",
+            "columnName": "cameraId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeDaysMask",
+            "columnName": "activeDaysMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMinuteOfDay",
+            "columnName": "startMinuteOfDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMinuteOfDay",
+            "columnName": "endMinuteOfDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isAllDay",
+            "columnName": "isAllDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggersMask",
+            "columnName": "triggersMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_camera_schedules_cameraId",
+            "unique": false,
+            "columnNames": [
+              "cameraId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_camera_schedules_cameraId` ON `${TABLE_NAME}` (`cameraId`)"
+          },
+          {
+            "name": "index_camera_schedules_enabled",
+            "unique": false,
+            "columnNames": [
+              "enabled"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_camera_schedules_enabled` ON `${TABLE_NAME}` (`enabled`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cameras",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "cameraId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "alert_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestampMs` INTEGER NOT NULL, `triggerType` TEXT NOT NULL, `cameraId` TEXT, `cameraNameSnapshot` TEXT, `scheduleId` TEXT, `outcome` TEXT NOT NULL, `reasonDetail` TEXT NOT NULL, `rawTitle` TEXT, `rawText` TEXT, `rawBigText` TEXT, `rawSubText` TEXT, `rawTextLinesJson` TEXT, FOREIGN KEY(`cameraId`) REFERENCES `cameras`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampMs",
+            "columnName": "timestampMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggerType",
+            "columnName": "triggerType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cameraId",
+            "columnName": "cameraId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cameraNameSnapshot",
+            "columnName": "cameraNameSnapshot",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "scheduleId",
+            "columnName": "scheduleId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reasonDetail",
+            "columnName": "reasonDetail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawTitle",
+            "columnName": "rawTitle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawText",
+            "columnName": "rawText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawBigText",
+            "columnName": "rawBigText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawSubText",
+            "columnName": "rawSubText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawTextLinesJson",
+            "columnName": "rawTextLinesJson",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alert_logs_timestampMs",
+            "unique": false,
+            "columnNames": [
+              "timestampMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alert_logs_timestampMs` ON `${TABLE_NAME}` (`timestampMs`)"
+          },
+          {
+            "name": "index_alert_logs_cameraId_timestampMs",
+            "unique": false,
+            "columnNames": [
+              "cameraId",
+              "timestampMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alert_logs_cameraId_timestampMs` ON `${TABLE_NAME}` (`cameraId`, `timestampMs`)"
+          },
+          {
+            "name": "index_alert_logs_outcome",
+            "unique": false,
+            "columnNames": [
+              "outcome"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alert_logs_outcome` ON `${TABLE_NAME}` (`outcome`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cameras",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "cameraId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd84077f83bcf7f9de853688fdb709540')"
+    ]
+  }
+}

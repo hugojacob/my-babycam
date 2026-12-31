@@ -1,0 +1,226 @@
+name: BabyCam CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: babycam-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Unit, Robolectric, Roborazzi & APKs (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/babycam-gradle-cache/caches
+            /tmp/babycam-gradle-cache/wrapper
+          key: gradle-linux-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-linux-
+
+      - name: Build test-runner Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: test-runner
+          load: true
+          tags: babycam-test-runner:local
+          cache-from: type=gha,scope=test-runner
+          cache-to: type=gha,mode=max,scope=test-runner
+
+      - name: Prepare optional release keystore
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.BABYCAM_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p /tmp/babycam-secrets
+          if [[ -n "$KEYSTORE_B64" ]]; then
+            echo "$KEYSTORE_B64" | base64 --decode > /tmp/babycam-secrets/release.keystore
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "Using repository release keystore secret for signing."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "No BABYCAM_RELEASE_KEYSTORE_BASE64 secret set; release APK will use fallback debug signing (still debuggable=false & installable)."
+          fi
+
+      - name: Run tests, Roborazzi, JaCoCo, Lint & build Debug + Release APKs in Docker
+        env:
+          BABYCAM_RELEASE_STORE_PASSWORD: ${{ secrets.BABYCAM_RELEASE_STORE_PASSWORD }}
+          BABYCAM_RELEASE_KEY_ALIAS: ${{ secrets.BABYCAM_RELEASE_KEY_ALIAS }}
+          BABYCAM_RELEASE_KEY_PASSWORD: ${{ secrets.BABYCAM_RELEASE_KEY_PASSWORD }}
+        run: |
+          mkdir -p /tmp/babycam-gradle-cache
+          EXTRA_ARGS=()
+          if [[ "${{ steps.keystore.outputs.has_keystore }}" == "true" ]]; then
+            EXTRA_ARGS+=(
+              -v /tmp/babycam-secrets:/run/secrets:ro
+              -e BABYCAM_RELEASE_STORE_FILE=/run/secrets/release.keystore
+              -e BABYCAM_RELEASE_STORE_PASSWORD
+              -e BABYCAM_RELEASE_KEY_ALIAS
+              -e BABYCAM_RELEASE_KEY_PASSWORD
+            )
+          fi
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -v "/tmp/babycam-gradle-cache:/root/.gradle" \
+            "${EXTRA_ARGS[@]}" \
+            babycam-test-runner:local \
+            /workspace/docker/scripts/run_unit_and_build.sh
+
+      - name: Stage Debug and Release APKs
+        run: |
+          sudo chmod -R a+rX build app/build core || true
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/babycam-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/babycam-release.apk
+          ls -lh dist/
+
+      - name: Upload Debug & Release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: babycam-apks
+          path: |
+            dist/babycam-debug.apk
+            dist/babycam-release.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Test, Coverage, Lint & Roborazzi Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: babycam-unit-reports
+          path: |
+            build/reports/jacoco/jacocoMergedReport/
+            app/build/reports/lint-results-debug.*
+            app/build/outputs/roborazzi/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  e2e-emulator:
+    name: Full E2E Emulator Suite (Option A — 100% Docker KVM)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free host disk space for emulator Docker image
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Enable /dev/kvm access for Docker
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          ls -la /dev/kvm
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/babycam-gradle-cache/caches
+            /tmp/babycam-gradle-cache/wrapper
+          key: gradle-linux-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-linux-
+
+      - name: Build test-runner image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: test-runner
+          load: true
+          tags: babycam-test-runner:local
+          cache-from: type=gha,scope=test-runner
+          cache-to: type=gha,mode=max,scope=test-runner
+
+      - name: Build mock-cameras image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: mock-cameras
+          load: true
+          tags: babycam-mock-cameras:local
+          cache-from: type=gha,scope=mock-cameras
+          cache-to: type=gha,mode=max,scope=mock-cameras
+
+      - name: Build emulator-kvm image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: emulator-kvm
+          load: true
+          tags: babycam-emulator-kvm:local
+          build-args: |
+            EMULATOR_ABI=x86_64
+          cache-from: type=gha,scope=emulator-kvm
+          cache-to: type=gha,mode=max,scope=emulator-kvm
+
+      - name: Run full 100% Dockerized E2E suite (Option A)
+        env:
+          CI_GRADLE_CACHE_DIR: /tmp/babycam-gradle-cache
+        run: |
+          mkdir -p /tmp/babycam-gradle-cache
+          docker compose \
+            -f docker/docker-compose.yml \
+            -f docker/docker-compose.ci.yml \
+            --profile e2e-kvm \
+            up \
+            --no-build \
+            --abort-on-container-exit \
+            --exit-code-from e2e-runner-kvm
+
+      - name: Collect container logs & androidTest reports
+        if: always()
+        run: |
+          mkdir -p /tmp/e2e-logs
+          docker compose -f docker/docker-compose.yml -f docker/docker-compose.ci.yml --profile e2e-kvm logs --no-color > /tmp/e2e-logs/docker-compose.log || true
+          sudo chmod -R a+rX app/build core || true
+
+      - name: Upload E2E logs and androidTest reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: babycam-e2e-reports
+          path: |
+            /tmp/e2e-logs/docker-compose.log
+            **/build/outputs/androidTest-results/
+            **/build/reports/androidTests/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Tear down E2E containers
+        if: always()
+        run: |
+          docker compose -f docker/docker-compose.yml -f docker/docker-compose.ci.yml --profile e2e-kvm down -v || true

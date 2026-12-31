@@ -1,0 +1,13 @@
+.git
+.gradle
+.idea
+.kotlin
+build
+**/build
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+mockups
+IMPLEMENTATION_PLAN.md
