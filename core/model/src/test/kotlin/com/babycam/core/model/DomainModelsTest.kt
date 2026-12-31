@@ -90,5 +90,33 @@ class DomainModelsTest {
         assertEquals(500, prefs.alertLogMaxEntries)
         assertEquals(30, prefs.alertLogRetentionDays)
         assertFalse(prefs.logIgnoredTapoSummaries)
+        assertEquals(FullscreenGridConfig(), prefs.fullscreenGridConfig)
+    }
+
+    @Test
+    fun `FullscreenGridConfig normalizes deduplicates and atomically swaps slots`() {
+        val raw = FullscreenGridConfig(
+            preset = GridLayoutPreset.GRID_2X2,
+            slots = listOf(
+                GridSlotConfig(0, "cam-1"),
+                GridSlotConfig(1, "cam-1"), // duplicate -> cleared
+                GridSlotConfig(2, "cam-disabled"), // disabled -> cleared
+                GridSlotConfig(3, "cam-2"),
+                GridSlotConfig(9, "cam-3") // out of bounds -> ignored
+            ),
+            tileScaleMode = TileScaleMode.FILL_CROP,
+            preferImmersiveOnSplit = true
+        )
+
+        val normalized = raw.normalized(setOf("cam-1", "cam-2", "cam-3"))
+        assertEquals(listOf("cam-1", null, null, "cam-2"), normalized.paddedSlotIds())
+
+        // Assigning cam-2 into slot 0 atomically swaps slot 0 and slot 3
+        val swappedAssign = normalized.assignSlot(0, "cam-2")
+        assertEquals(listOf("cam-2", null, null, "cam-1"), swappedAssign.paddedSlotIds())
+
+        // Explicit swapSlots exchanges two slots cleanly
+        val swapped = swappedAssign.swapSlots(0, 1)
+        assertEquals(listOf(null, "cam-2", null, "cam-1"), swapped.paddedSlotIds())
     }
 }

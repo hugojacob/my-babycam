@@ -21,11 +21,14 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -43,12 +46,19 @@ import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import com.babycam.BabyCamApplication
 import com.babycam.TestAppContainer
+import com.babycam.core.alerts.AlertBadgeInfo
 import com.babycam.core.alerts.LayoutMode
 import com.babycam.core.alerts.MonitorLifecycleState
 import com.babycam.core.alerts.WakeAlertAction
+import com.babycam.core.alerts.WakeAlertState
 import com.babycam.core.model.AlertLogEntry
 import com.babycam.core.model.AlertOutcome
+import com.babycam.core.model.FullscreenGridConfig
+import com.babycam.core.model.GridLayoutPreset
+import com.babycam.core.model.GridSlotConfig
 import com.babycam.core.model.TriggerType
+import com.babycam.core.streaming.PlayerDiagnostics
+import com.babycam.core.streaming.PlayerPlaybackState
 import com.babycam.ui.components.resolveSystemSettingsIntent
 import com.babycam.ui.navigation.BabyCamNavHost
 import com.babycam.ui.navigation.BabyCamRoute
@@ -57,7 +67,9 @@ import com.babycam.ui.screens.AlertLogScreen
 import com.babycam.ui.screens.CameraListScreen
 import com.babycam.ui.screens.EmptyMonitorScreen
 import com.babycam.ui.screens.GlobalSettingsScreen
+import com.babycam.ui.screens.GridConfigurationContent
 import com.babycam.ui.screens.LiveFullScreen
+import com.babycam.ui.screens.LiveImmersiveGridScreen
 import com.babycam.ui.screens.LiveSplitScreen
 import com.babycam.ui.screens.SchedulesScreen
 import com.babycam.ui.screens.SetupChecklistScreen
@@ -627,6 +639,143 @@ class BabyCamRobolectricUiTests {
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Baby Room")
         composeRule.onNodeWithText("Save Camera").performScrollTo().performClick()
         composeRule.onNodeWithText("Camera IP must be a local Wi-Fi IPv4 address (RFC 1918, no DNS names)").assertIsDisplayed()
+    }
+
+    @Test
+    fun gridConfigurationContent_showsSlotsInsideGrid_swapsSpatially_andEnforcesMinOneCamera() {
+        val cam1 = TestAppContainer.defaultNurseryCamera(id = "cam_1", displayName = "Raphael")
+        val cam2 = TestAppContainer.defaultNurseryCamera(id = "cam_2", displayName = "Elena", host = "192.168.1.51")
+        val cam3 = TestAppContainer.defaultNurseryCamera(id = "cam_3", displayName = "Playroom", host = "192.168.1.52")
+        var appliedConfig: FullscreenGridConfig? = null
+
+        composeRule.setContent {
+            BabyCamTheme {
+                GridConfigurationContent(
+                    currentConfig = FullscreenGridConfig(
+                        preset = GridLayoutPreset.GRID_3_FOCUS,
+                        slots = listOf(
+                            GridSlotConfig(0, "cam_1"),
+                            GridSlotConfig(1, "cam_2"),
+                            GridSlotConfig(2, "cam_3"),
+                            GridSlotConfig(3, null)
+                        )
+                    ),
+                    allCameras = listOf(cam1, cam2, cam3),
+                    activeAudioCameraId = "cam_1",
+                    onCancel = {},
+                    onApply = { appliedConfig = it }
+                )
+            }
+        }
+
+        // Slots 1..3 are displayed directly inside the visual grid
+        composeRule.onNodeWithText("Slot 1 · Primary").assertIsDisplayed()
+        composeRule.onNodeWithText("Slot 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Slot 3").assertIsDisplayed()
+
+        // Tap-to-swap Slot 1 <-> Slot 2 directly in the grid
+        composeRule.onNodeWithTag("grid_slot_swap_btn_0").performClick()
+        composeRule.onNodeWithTag("grid_slot_cell_1").performClick()
+        composeRule.onNodeWithTag("grid_config_apply_button").assertIsEnabled().performClick()
+
+        assertNotNull(appliedConfig)
+        assertEquals(listOf("cam_2", "cam_1", "cam_3", null), appliedConfig!!.paddedSlotIds())
+
+        // Clearing visible slots disables Apply Layout
+        composeRule.onNodeWithTag("preset_chip_SINGLE_1X1").performClick()
+        composeRule.onNodeWithTag("grid_slot_cell_0").performClick()
+        composeRule.onNodeWithTag("quick_assign_empty").performScrollTo().performClick()
+        composeRule.onNodeWithTag("grid_config_apply_button").assertIsNotEnabled()
+        composeRule.onNodeWithTag("grid_config_validation_error").assertIsDisplayed()
+    }
+
+    @Test
+    fun liveImmersiveGridScreen_autoHidesOverlay_andDispatchesAudioExpandRetryAndDismiss() {
+        val cam1 = TestAppContainer.defaultNurseryCamera(id = "cam_1", displayName = "Raphael")
+        val cam2 = TestAppContainer.defaultNurseryCamera(id = "cam_2", displayName = "Elena", host = "192.168.1.51")
+        val cam3 = TestAppContainer.defaultNurseryCamera(id = "cam_3", displayName = "Playroom", host = "192.168.1.52")
+
+        var exited = false
+        var openedConfig = false
+        var listened: Pair<String, Boolean>? = null
+        var expanded: String? = null
+        var dismissed: String? = null
+        var retried: String? = null
+
+        val state = LiveMonitorUiState(
+            wakeState = WakeAlertState(
+                lifecycleState = MonitorLifecycleState.ALERT_SPLIT_MULTI,
+                layoutMode = LayoutMode.SPLIT,
+                isImmersiveGrid = true,
+                activeAudioCameraId = "cam_1",
+                isMuted = true,
+                alertBadges = mapOf("cam_3" to AlertBadgeInfo("cam_3", TriggerType.TAPO_BABY_CRY, 1_000L)),
+                promotedAlertCameraIds = listOf("cam_3")
+            ),
+            allCameras = listOf(cam1, cam2, cam3),
+            enabledCameras = listOf(cam1, cam2, cam3),
+            fullscreenGridConfig = FullscreenGridConfig(
+                preset = GridLayoutPreset.SPLIT_2,
+                slots = listOf(GridSlotConfig(0, "cam_1"), GridSlotConfig(1, "cam_2"))
+            ),
+            diagnosticsByCamera = mapOf(
+                "cam_2" to PlayerDiagnostics(
+                    cameraId = "cam_2",
+                    activeTier = com.babycam.core.model.ResolvedStreamTier.SD_SUB,
+                    state = PlayerPlaybackState.STALLED
+                )
+            )
+        )
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            BabyCamTheme {
+                LiveImmersiveGridScreen(
+                    uiState = state,
+                    showGridConfigSheet = false,
+                    onExitImmersive = { exited = true },
+                    onOpenGridConfig = { openedConfig = true },
+                    onSelectAudioCamera = { id, unmute -> listened = id to unmute },
+                    onToggleMute = {},
+                    onCycleQuality = {},
+                    onExpandCamera = { expanded = it },
+                    onDismissPromotedAlert = { dismissed = it },
+                    onRetryTile = { retried = it },
+                    onAttachSurface = { _, _ -> },
+                    onDetachSurface = {},
+                    renderVideoSurface = true
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(100L)
+
+        // Overlay starts revealed; interact with Listen (atomic unmute), Retry, Dismiss, Config, Exit
+        composeRule.onNodeWithTag("immersive_overlay_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("immersive_listen_cam_2").performClick()
+        assertEquals("cam_2" to true, listened)
+
+        composeRule.onNodeWithTag("immersive_retry_cam_2").performClick()
+        assertEquals("cam_2", retried)
+
+        composeRule.onNodeWithTag("immersive_dismiss_promoted_cam_3").performClick()
+        assertEquals("cam_3", dismissed)
+
+        composeRule.onNodeWithTag("immersive_expand_cam_1").performClick()
+        assertEquals("cam_1", expanded)
+
+        composeRule.onNodeWithTag("immersive_config_button").performClick()
+        assertTrue(openedConfig)
+
+        // Advance past 4_000 ms auto-hide timer -> overlay hides cleanly
+        composeRule.mainClock.advanceTimeBy(4_500L)
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithText("Grid").fetchSemanticsNodes().size)
+
+        // Tap tile to reveal again, then Exit
+        composeRule.onNodeWithTag("immersive_tile_cam_1").performClick()
+        composeRule.mainClock.advanceTimeBy(250L)
+        composeRule.onNodeWithTag("immersive_exit_button").performClick()
+        assertTrue(exited)
     }
 }
 

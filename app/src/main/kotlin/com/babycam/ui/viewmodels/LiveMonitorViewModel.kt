@@ -12,10 +12,12 @@ import androidx.lifecycle.viewModelScope
 import com.babycam.coordinator.AlertCoordinator
 import com.babycam.coordinator.PtzControlState
 import com.babycam.coordinator.PtzController
+import com.babycam.core.alerts.FullscreenGridResolver
 import com.babycam.core.alerts.WakeAlertAction
 import com.babycam.core.alerts.WakeAlertState
 import com.babycam.core.model.CameraConfig
 import com.babycam.core.model.CameraRepository
+import com.babycam.core.model.FullscreenGridConfig
 import com.babycam.core.model.MonotonicClock
 import com.babycam.core.model.UserPreferencesRepository
 import com.babycam.core.streaming.PlayerDiagnostics
@@ -30,12 +32,14 @@ import kotlinx.coroutines.launch
 
 data class LiveMonitorUiState(
     val wakeState: WakeAlertState = WakeAlertState(),
+    val allCameras: List<CameraConfig> = emptyList(),
     val enabledCameras: List<CameraConfig> = emptyList(),
     val splitOrderedCameras: List<CameraConfig> = emptyList(),
     val diagnosticsByCamera: Map<String, PlayerDiagnostics> = emptyMap(),
     val recordingElapsedSecByCamera: Map<String, Long> = emptyMap(),
     val ptzStatusByCamera: Map<String, PtzControlState> = emptyMap(),
     val defaultSplitAutoAudioCameraId: String? = null,
+    val fullscreenGridConfig: FullscreenGridConfig = FullscreenGridConfig(),
     val cryPriorityCameraId: String? = null,
     val statusMessage: String? = null
 )
@@ -67,9 +71,9 @@ class LiveMonitorViewModel(
         userPreferencesRepository.preferences,
         _statusMessage
     ) { snapshot, prefs, message ->
-        val enabled = snapshot.cameras
-            .filter { it.enabled }
+        val sortedAll = snapshot.cameras
             .sortedWith(compareBy<CameraConfig> { it.sortOrder }.thenBy { it.id })
+        val enabled = sortedAll.filter { it.enabled }
         val alertBadges = snapshot.wakeState.alertBadges
         val orderedSplit = if (enabled.size > 6 && alertBadges.isNotEmpty()) {
             enabled.sortedWith(
@@ -89,12 +93,14 @@ class LiveMonitorViewModel(
         }
         LiveMonitorUiState(
             wakeState = snapshot.wakeState,
+            allCameras = sortedAll,
             enabledCameras = enabled,
             splitOrderedCameras = orderedSplit,
             diagnosticsByCamera = snapshot.diagnostics,
             recordingElapsedSecByCamera = snapshot.elapsed,
             ptzStatusByCamera = snapshot.ptz,
             defaultSplitAutoAudioCameraId = prefs.defaultSplitAutoAudioCameraId,
+            fullscreenGridConfig = prefs.fullscreenGridConfig,
             cryPriorityCameraId = cryPriorityCam,
             statusMessage = message
         )
@@ -110,7 +116,74 @@ class LiveMonitorViewModel(
             WakeAlertAction.UserToggleLayout(
                 cameraId = null,
                 enabledCameraIds = current.enabledCameras.map { it.id },
-                defaultSplitAutoAudioCameraId = current.defaultSplitAutoAudioCameraId
+                defaultSplitAutoAudioCameraId = current.defaultSplitAutoAudioCameraId,
+                preferImmersiveOnSplit = current.fullscreenGridConfig.preferImmersiveOnSplit
+            )
+        )
+    }
+
+    fun enterImmersiveGrid() {
+        val current = uiState.value
+        val plan = FullscreenGridResolver.resolve(
+            config = current.fullscreenGridConfig,
+            enabledCameras = current.enabledCameras,
+            promotedAlertCameraIds = current.wakeState.promotedAlertCameraIds,
+            alertBadges = current.wakeState.alertBadges,
+            recordingCameraIds = current.wakeState.recordingCameraIds,
+            activeAudioCameraId = current.wakeState.activeAudioCameraId
+        )
+        alertCoordinator.dispatch(
+            WakeAlertAction.UserSetImmersiveGrid(
+                enabled = true,
+                visibleGridCameraIds = plan.effectiveCameraIds
+            )
+        )
+    }
+
+    fun exitImmersiveGrid() {
+        alertCoordinator.dispatch(WakeAlertAction.UserSetImmersiveGrid(enabled = false))
+    }
+
+    fun applyFullscreenGridConfig(config: FullscreenGridConfig) {
+        val current = uiState.value
+        val enabledIds = current.enabledCameras.mapTo(HashSet()) { it.id }
+        val normalized = config.normalized(enabledIds)
+        val plan = FullscreenGridResolver.resolve(
+            config = normalized,
+            enabledCameras = current.enabledCameras,
+            promotedAlertCameraIds = emptyList(),
+            alertBadges = current.wakeState.alertBadges,
+            recordingCameraIds = current.wakeState.recordingCameraIds,
+            activeAudioCameraId = current.wakeState.activeAudioCameraId
+        )
+        viewModelScope.launch {
+            userPreferencesRepository.update { prefs ->
+                prefs.copy(fullscreenGridConfig = normalized)
+            }
+            alertCoordinator.dispatch(
+                WakeAlertAction.UserApplyGridConfig(
+                    visibleGridCameraIds = plan.effectiveCameraIds,
+                    defaultSplitAutoAudioCameraId = current.defaultSplitAutoAudioCameraId
+                )
+            )
+        }
+    }
+
+    fun dismissPromotedAlert(cameraId: String) {
+        val current = uiState.value
+        val remainingPromoted = current.wakeState.promotedAlertCameraIds.filterNot { it == cameraId }
+        val fallbackPlan = FullscreenGridResolver.resolve(
+            config = current.fullscreenGridConfig,
+            enabledCameras = current.enabledCameras,
+            promotedAlertCameraIds = remainingPromoted,
+            alertBadges = current.wakeState.alertBadges,
+            recordingCameraIds = current.wakeState.recordingCameraIds,
+            activeAudioCameraId = current.wakeState.activeAudioCameraId
+        )
+        alertCoordinator.dispatch(
+            WakeAlertAction.UserDismissPromotedAlert(
+                cameraId = cameraId,
+                fallbackAudioCameraId = fallbackPlan.effectiveCameraIds.firstOrNull()
             )
         )
     }
@@ -126,8 +199,13 @@ class LiveMonitorViewModel(
         )
     }
 
-    fun selectAudioCamera(cameraId: String) {
-        alertCoordinator.dispatch(WakeAlertAction.UserSelectAudioCamera(cameraId))
+    fun selectAudioCamera(cameraId: String, unmuteIfMuted: Boolean = false) {
+        alertCoordinator.dispatch(
+            WakeAlertAction.UserSelectAudioCamera(
+                cameraId = cameraId,
+                unmuteIfMuted = unmuteIfMuted
+            )
+        )
     }
 
     fun toggleMute() {
@@ -152,8 +230,8 @@ class LiveMonitorViewModel(
         rtspStreamManager.attachSurface(cameraId, surface)
     }
 
-    fun detachSurface(cameraId: String) {
-        rtspStreamManager.detachSurface(cameraId)
+    fun detachSurface(cameraId: String, surfaceHandle: Any? = null) {
+        rtspStreamManager.detachSurface(cameraId, surfaceHandle)
     }
 
     fun updateVisibleSplitCameraIds(visibleIds: Set<String>?) {

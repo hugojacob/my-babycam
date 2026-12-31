@@ -20,16 +20,21 @@ import com.babycam.core.alerts.MonitorLifecycleState
 import com.babycam.core.alerts.WakeAlertState
 import com.babycam.core.model.CameraConfig
 import com.babycam.core.model.CameraSchedule
+import com.babycam.core.model.FullscreenGridConfig
+import com.babycam.core.model.GridLayoutPreset
+import com.babycam.core.model.GridSlotConfig
 import com.babycam.core.model.ResolvedStreamTier
 import com.babycam.core.model.TriggerType
 import com.babycam.core.model.UserPreferences
 import com.babycam.core.streaming.PlayerDiagnostics
 import com.babycam.core.streaming.PlayerPlaybackState
+import com.babycam.ui.screens.GlobalSettingsScreen
+import com.babycam.ui.screens.GridConfigurationContent
 import com.babycam.ui.screens.LiveFullScreen
+import com.babycam.ui.screens.LiveImmersiveGridScreen
 import com.babycam.ui.screens.LiveSplitScreen
 import com.babycam.ui.screens.SchedulesScreen
 import com.babycam.ui.screens.SetupChecklistScreen
-import com.babycam.ui.screens.GlobalSettingsScreen
 import com.babycam.ui.theme.BabyCamTheme
 import com.babycam.ui.viewmodels.CoverageMode
 import com.babycam.ui.viewmodels.CoverageSegment
@@ -336,6 +341,94 @@ class BabyCamStateAndThemeScreenshotTests {
         }
         composeRule.onRoot().captureRoboImage(
             filePath = "src/test/snapshots/GlobalSettingsScreen_dark_400x500.png"
+        )
+    }
+
+    @Test
+    fun liveImmersiveGrid_3UpFocusWithPromotedAlert_dark400x500() {
+        val cams = listOf(
+            sampleCam("c1", "Raphael", "192.168.1.50", ptz = true),
+            sampleCam("c2", "Elena", "192.168.1.51"),
+            sampleCam("c3", "Playroom", "192.168.1.52")
+        )
+        val state = LiveMonitorUiState(
+            wakeState = WakeAlertState(
+                lifecycleState = MonitorLifecycleState.ALERT_SPLIT_MULTI,
+                layoutMode = LayoutMode.SPLIT,
+                isImmersiveGrid = true,
+                activeAudioCameraId = "c1",
+                isMuted = false,
+                alertBadges = mapOf("c3" to AlertBadgeInfo("c3", TriggerType.TAPO_BABY_CRY, 10_000L)),
+                promotedAlertCameraIds = listOf("c3")
+            ),
+            allCameras = cams,
+            enabledCameras = cams,
+            fullscreenGridConfig = FullscreenGridConfig(
+                preset = GridLayoutPreset.SPLIT_2,
+                slots = listOf(GridSlotConfig(0, "c1"), GridSlotConfig(1, "c2"))
+            )
+        )
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            BabyCamTheme(darkTheme = true) {
+                LiveImmersiveGridScreen(
+                    uiState = state,
+                    showGridConfigSheet = false,
+                    onExitImmersive = {},
+                    onOpenGridConfig = {},
+                    onSelectAudioCamera = { _, _ -> },
+                    onToggleMute = {},
+                    onCycleQuality = {},
+                    onExpandCamera = {},
+                    onDismissPromotedAlert = {},
+                    onRetryTile = {},
+                    onAttachSurface = { _, _ -> },
+                    onDetachSurface = {},
+                    renderVideoSurface = false
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(16L)
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/snapshots/LiveImmersiveGrid_3UpPromoted_dark.png"
+        )
+    }
+
+    @Test
+    fun gridConfigurationSheet_spatialSlots_portraitAndLandscape() {
+        val cams = listOf(
+            sampleCam("c1", "Raphael", "192.168.1.50"),
+            sampleCam("c2", "Elena", "192.168.1.51"),
+            sampleCam("c3", "Playroom", "192.168.1.52"),
+            sampleCam("c4", "Hallway", "192.168.1.53").copy(enabled = false)
+        )
+        val cfg = FullscreenGridConfig(
+            preset = GridLayoutPreset.GRID_3_FOCUS,
+            slots = listOf(
+                GridSlotConfig(0, "c1"),
+                GridSlotConfig(1, "c2"),
+                GridSlotConfig(2, "c3"),
+                GridSlotConfig(3, null)
+            )
+        )
+        composeRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(393.dp, 786.dp))
+            ) {
+                BabyCamTheme(darkTheme = true) {
+                    GridConfigurationContent(
+                        currentConfig = cfg,
+                        allCameras = cams,
+                        activeAudioCameraId = "c1",
+                        onCancel = {},
+                        onApply = {}
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/snapshots/GridConfigSheet_Spatial3Up_dark.png"
         )
     }
 }

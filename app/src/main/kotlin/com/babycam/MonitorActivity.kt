@@ -172,7 +172,8 @@ class MonitorActivity : ComponentActivity() {
                 container.alertCoordinator.dispatch(
                     WakeAlertAction.UserOpenManual(
                         enabledCameraIds = enabledIds,
-                        defaultSplitAutoAudioCameraId = prefs?.defaultSplitAutoAudioCameraId
+                        defaultSplitAutoAudioCameraId = prefs?.defaultSplitAutoAudioCameraId,
+                        preferImmersiveOnSplit = prefs?.fullscreenGridConfig?.preferImmersiveOnSplit == true
                     )
                 )
             }

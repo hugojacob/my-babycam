@@ -371,4 +371,77 @@ class WakeAlertStateMachineTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `immersive fullscreen grid lifecycle, atomic Listen unmute, alert promotion, and sleep reset`() {
+        val clock = FakeMonotonicClock(10_000L)
+        val fsm = WakeAlertStateMachine(clock)
+
+        // 1. Single-camera wake from sleep always enters non-immersive ALERT_FULLSCREEN even when preferImmersiveOnSplit=true
+        val woke = fsm.dispatch(
+            WakeAlertAction.AlertEligible(
+                cameraId = "cam-1",
+                triggerType = TriggerType.TAPO_BABY_CRY,
+                enabledCameraIds = listOf("cam-1", "cam-2", "cam-3"),
+                preferImmersiveOnSplit = true
+            )
+        )
+        assertFalse(woke.newState.isImmersiveGrid)
+        assertEquals(LayoutMode.FULLSCREEN, woke.newState.layoutMode)
+
+        // 2. Multi-camera alert escalation into SPLIT respects preferImmersiveOnSplit=true
+        val multi = fsm.dispatch(
+            WakeAlertAction.AlertEligible(
+                cameraId = "cam-2",
+                triggerType = TriggerType.ONVIF_MOTION,
+                enabledCameraIds = listOf("cam-1", "cam-2", "cam-3"),
+                preferImmersiveOnSplit = true
+            )
+        )
+        assertTrue(multi.newState.isImmersiveGrid)
+        assertEquals(LayoutMode.SPLIT, multi.newState.layoutMode)
+
+        // 3. Unassigned cam-3 alert promotes cam-3 while in immersive grid
+        val promoted = fsm.dispatch(
+            WakeAlertAction.AlertEligible(
+                cameraId = "cam-3",
+                triggerType = TriggerType.TAPO_BABY_CRY,
+                enabledCameraIds = listOf("cam-1", "cam-2", "cam-3"),
+                visibleGridCameraIds = listOf("cam-1", "cam-2")
+            )
+        )
+        assertEquals(listOf("cam-3"), promoted.newState.promotedAlertCameraIds)
+        assertEquals("cam-3", promoted.newState.activeAudioCameraId)
+
+        // 4. Mute then tap Listen (unmuteIfMuted=true) atomically unmutes and clears cry priority dwell
+        fsm.dispatch(WakeAlertAction.UserToggleMute)
+        assertTrue(fsm.state.value.isMuted)
+        val listened = fsm.dispatch(WakeAlertAction.UserSelectAudioCamera("cam-1", unmuteIfMuted = true))
+        assertFalse(listened.newState.isMuted)
+        assertEquals("cam-1", listened.newState.activeAudioCameraId)
+        assertEquals(0L, listened.newState.audioPriorityCryUntilElapsedMs)
+
+        // 5. Dismiss promoted alert removes cam-3 and preserves immersive grid
+        val dismissed = fsm.dispatch(WakeAlertAction.UserDismissPromotedAlert("cam-3", fallbackAudioCameraId = "cam-1"))
+        assertTrue(dismissed.newState.promotedAlertCameraIds.isEmpty())
+        assertTrue(dismissed.newState.isImmersiveGrid)
+
+        // 6. Disabling cameras down to 1 preserves isImmersiveGrid in 1-up FULLSCREEN; down to 0 exits immersive
+        val oneLeft = fsm.dispatch(WakeAlertAction.CamerasConfigChanged(listOf("cam-1")))
+        assertEquals(LayoutMode.FULLSCREEN, oneLeft.newState.layoutMode)
+        assertTrue(oneLeft.newState.isImmersiveGrid)
+
+        val zeroLeft = fsm.dispatch(WakeAlertAction.CamerasConfigChanged(emptyList()))
+        assertEquals(LayoutMode.EMPTY, zeroLeft.newState.layoutMode)
+        assertFalse(zeroLeft.newState.isImmersiveGrid)
+
+        // 7. Re-enter manual 1-cam, enter immersive grid, expand exits immersive, ScreenOff resets immersive
+        fsm.dispatch(WakeAlertAction.UserOpenManual(enabledCameraIds = listOf("cam-1")))
+        val enteredOneCam = fsm.dispatch(WakeAlertAction.UserSetImmersiveGrid(true, listOf("cam-1")))
+        assertTrue(enteredOneCam.newState.isImmersiveGrid)
+
+        val sleep = fsm.dispatch(WakeAlertAction.ScreenOffDetected)
+        assertFalse(sleep.newState.isImmersiveGrid)
+        assertTrue(sleep.newState.promotedAlertCameraIds.isEmpty())
+    }
 }

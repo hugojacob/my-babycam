@@ -15,6 +15,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.babycam.core.model.FullscreenGridConfig
+import com.babycam.core.model.GridLayoutPreset
+import com.babycam.core.model.GridSlotConfig
+import com.babycam.core.model.TileScaleMode
 import com.babycam.core.model.UserPreferences
 import com.babycam.core.model.UserPreferencesRepository
 import java.io.IOException
@@ -62,11 +66,27 @@ class DataStoreUserPreferencesRepository(
             mutablePrefs[KEY_ALERT_LOG_MAX_ENTRIES] = updated.alertLogMaxEntries.coerceAtLeast(1)
             mutablePrefs[KEY_ALERT_LOG_RETENTION_DAYS] = updated.alertLogRetentionDays.coerceAtLeast(0)
             mutablePrefs[KEY_LOG_IGNORED_TAPO_SUMMARIES] = updated.logIgnoredTapoSummaries
+
+            val grid = updated.fullscreenGridConfig
+            mutablePrefs[KEY_FULLSCREEN_GRID_PRESET] = grid.preset.name
+            mutablePrefs[KEY_FULLSCREEN_GRID_SLOTS] = encodeGridSlots(grid.slots)
+            mutablePrefs[KEY_FULLSCREEN_GRID_SCALE_MODE] = grid.tileScaleMode.name
+            mutablePrefs[KEY_FULLSCREEN_GRID_PREFER_IMMERSIVE] = grid.preferImmersiveOnSplit
         }
     }
 
     private fun mapPreferences(prefs: Preferences): UserPreferences {
         val defaults = UserPreferences()
+        val preset = prefs[KEY_FULLSCREEN_GRID_PRESET]?.let { raw ->
+            runCatching { GridLayoutPreset.valueOf(raw) }.getOrNull()
+        } ?: defaults.fullscreenGridConfig.preset
+        val scaleMode = prefs[KEY_FULLSCREEN_GRID_SCALE_MODE]?.let { raw ->
+            runCatching { TileScaleMode.valueOf(raw) }.getOrNull()
+        } ?: defaults.fullscreenGridConfig.tileScaleMode
+        val slots = decodeGridSlots(prefs[KEY_FULLSCREEN_GRID_SLOTS])
+        val preferImmersive = prefs[KEY_FULLSCREEN_GRID_PREFER_IMMERSIVE]
+            ?: defaults.fullscreenGridConfig.preferImmersiveOnSplit
+
         return UserPreferences(
             monitoringEnabled = prefs[KEY_MONITORING_ENABLED] ?: defaults.monitoringEnabled,
             tapoPackageName = prefs[KEY_TAPO_PACKAGE_NAME] ?: defaults.tapoPackageName,
@@ -81,8 +101,40 @@ class DataStoreUserPreferencesRepository(
             alertLogRetentionDays = (prefs[KEY_ALERT_LOG_RETENTION_DAYS] ?: defaults.alertLogRetentionDays)
                 .coerceAtLeast(0),
             logIgnoredTapoSummaries = prefs[KEY_LOG_IGNORED_TAPO_SUMMARIES]
-                ?: defaults.logIgnoredTapoSummaries
+                ?: defaults.logIgnoredTapoSummaries,
+            fullscreenGridConfig = FullscreenGridConfig(
+                preset = preset,
+                slots = slots,
+                tileScaleMode = scaleMode,
+                preferImmersiveOnSplit = preferImmersive
+            )
         )
+    }
+
+    private fun encodeGridSlots(slots: List<GridSlotConfig>): String {
+        if (slots.isEmpty()) return ""
+        val array = arrayOfNulls<String>(FullscreenGridConfig.MAX_SLOTS)
+        for (slot in slots) {
+            if (slot.slotIndex in 0 until FullscreenGridConfig.MAX_SLOTS) {
+                array[slot.slotIndex] = slot.cameraId?.takeIf { it.isNotBlank() }?.replace(",", "")
+            }
+        }
+        return if (array.all { it == null }) {
+            ""
+        } else {
+            array.joinToString(separator = ",") { it.orEmpty() }
+        }
+    }
+
+    private fun decodeGridSlots(raw: String?): List<GridSlotConfig> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val parts = raw.split(",")
+        val seen = HashSet<String>(FullscreenGridConfig.MAX_SLOTS)
+        return List(FullscreenGridConfig.MAX_SLOTS) { idx ->
+            val token = parts.getOrNull(idx)?.trim()?.takeIf { it.isNotEmpty() }
+            val uniqueId = if (token != null && seen.add(token)) token else null
+            GridSlotConfig(slotIndex = idx, cameraId = uniqueId)
+        }
     }
 
     companion object {
@@ -99,6 +151,11 @@ class DataStoreUserPreferencesRepository(
         private val KEY_ALERT_LOG_MAX_ENTRIES = intPreferencesKey("alert_log_max_entries")
         private val KEY_ALERT_LOG_RETENTION_DAYS = intPreferencesKey("alert_log_retention_days")
         private val KEY_LOG_IGNORED_TAPO_SUMMARIES = booleanPreferencesKey("log_ignored_tapo_summaries")
+        private val KEY_FULLSCREEN_GRID_PRESET = stringPreferencesKey("fullscreen_grid_preset")
+        private val KEY_FULLSCREEN_GRID_SLOTS = stringPreferencesKey("fullscreen_grid_slots")
+        private val KEY_FULLSCREEN_GRID_SCALE_MODE = stringPreferencesKey("fullscreen_grid_scale_mode")
+        private val KEY_FULLSCREEN_GRID_PREFER_IMMERSIVE =
+            booleanPreferencesKey("fullscreen_grid_prefer_immersive_on_split")
 
         fun createDataStore(
             context: Context,

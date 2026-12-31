@@ -5,6 +5,7 @@
 
 package com.babycam.coordinator
 
+import com.babycam.core.alerts.FullscreenGridResolver
 import com.babycam.core.alerts.LayoutMode
 import com.babycam.core.alerts.MonitorLifecycleState
 import com.babycam.core.alerts.ScheduleEvaluator
@@ -24,6 +25,7 @@ import com.babycam.core.model.CameraSchedule
 import com.babycam.core.model.ClockProvider
 import com.babycam.core.model.CredentialReadResult
 import com.babycam.core.model.CredentialVault
+import com.babycam.core.model.FullscreenGridConfig
 import com.babycam.core.model.MonotonicClock
 import com.babycam.core.model.RawTapoNotification
 import com.babycam.core.model.ScheduleRepository
@@ -99,8 +101,10 @@ class AlertCoordinator(
     private val teardownMutex = Mutex()
     private val streamReconcileMutex = Mutex()
     private val externalSettingsTimerLock = Any()
+    private val promotedExpiryTimerLock = Any()
     private var reconcileJob: Job? = null
     private var externalSettingsTtlJob: Job? = null
+    private var promotedExpiryJob: Job? = null
 
     @Volatile
     private var listenerConnectedWallTimeMs: Long = 0L
@@ -158,7 +162,7 @@ class AlertCoordinator(
         }
 
         applicationScope.launch {
-            combine(
+            val streamSignals = combine(
                 wakeAlertStateMachine.state,
                 isActivityStarted,
                 displayMonitor.isDisplayOn,
@@ -170,8 +174,12 @@ class AlertCoordinator(
                     isActivityStarted = started,
                     isDisplayOn = displayOn,
                     cameras = cameras,
-                    splitVisibleOverride = splitVisibleOverride
+                    splitVisibleOverride = splitVisibleOverride,
+                    gridConfig = latestPreferences.fullscreenGridConfig
                 )
+            }
+            combine(streamSignals, userPreferencesRepository.preferences) { inputs, prefs ->
+                inputs.copy(gridConfig = prefs.fullscreenGridConfig)
             }.collect { inputs ->
                 reconcileStreamsForInputs(inputs)
             }
@@ -192,6 +200,7 @@ class AlertCoordinator(
             else -> Unit
         }
         val result = wakeAlertStateMachine.dispatch(action)
+        syncPromotedAlertExpiryTimer(result.newState)
         handleSideEffects(result.sideEffects, result.newState)
     }
 
@@ -205,7 +214,8 @@ class AlertCoordinator(
                 enabledCameraIds = enabledIds,
                 defaultSplitAutoAudioCameraId = latestPreferences.defaultSplitAutoAudioCameraId,
                 requestedCameraId = requestedCameraId,
-                preserveManualCallerLayout = preserveManualCallerLayout
+                preserveManualCallerLayout = preserveManualCallerLayout,
+                preferImmersiveOnSplit = latestPreferences.fullscreenGridConfig.preferImmersiveOnSplit
             )
         )
     }
@@ -297,6 +307,27 @@ class AlertCoordinator(
         synchronized(externalSettingsTimerLock) {
             externalSettingsTtlJob?.cancel()
             externalSettingsTtlJob = null
+        }
+    }
+
+    private fun syncPromotedAlertExpiryTimer(state: WakeAlertState) {
+        synchronized(promotedExpiryTimerLock) {
+            promotedExpiryJob?.cancel()
+            promotedExpiryJob = null
+            if (state.promotedAlertCameraIds.isEmpty() || !state.shouldStream) return
+
+            val nowMono = monotonicClock.elapsedRealtimeMs()
+            val nextExpiryDelayMs = state.promotedAlertCameraIds
+                .mapNotNull { id -> state.alertBadges[id]?.let { it.lastAlertElapsedMs + WakeAlertStateMachine.BADGE_EXPIRY_MS - nowMono } }
+                .minOrNull()
+                ?: 0L
+
+            promotedExpiryJob = applicationScope.launch {
+                if (nextExpiryDelayMs > 0L) {
+                    delay(nextExpiryDelayMs)
+                }
+                dispatch(WakeAlertAction.PruneExpiredBadges)
+            }
         }
     }
 
@@ -468,14 +499,29 @@ class AlertCoordinator(
             return
         }
 
-        val enabledIds = allCameras.filter { it.enabled }.map { it.id }
+        val enabledCameras = allCameras
+            .filter { it.enabled }
+            .sortedWith(compareBy<CameraConfig> { it.sortOrder }.thenBy { it.id })
+        val enabledIds = enabledCameras.map { it.id }
+        val configuredVisibleGridIds = if (wakeAlertStateMachine.state.value.isImmersiveGrid) {
+            FullscreenGridResolver.resolve(
+                config = prefs.fullscreenGridConfig,
+                enabledCameras = enabledCameras,
+                promotedAlertCameraIds = emptyList()
+            ).effectiveCameraIds
+        } else {
+            emptyList()
+        }
         val transition = wakeAlertStateMachine.dispatch(
             WakeAlertAction.AlertEligible(
                 cameraId = camera.id,
                 triggerType = triggerType,
-                enabledCameraIds = enabledIds
+                enabledCameraIds = enabledIds,
+                preferImmersiveOnSplit = prefs.fullscreenGridConfig.preferImmersiveOnSplit,
+                visibleGridCameraIds = configuredVisibleGridIds
             )
         )
+        syncPromotedAlertExpiryTimer(transition.newState)
 
         val outcome = transition.alertOutcome
         if (outcome != null &&
@@ -543,7 +589,8 @@ class AlertCoordinator(
                     isActivityStarted = isActivityStarted.value,
                     isDisplayOn = displayMonitor.isDisplayOn.value,
                     cameras = cameras,
-                    splitVisibleOverride = visibleSplitCameraIds.value
+                    splitVisibleOverride = visibleSplitCameraIds.value,
+                    gridConfig = latestPreferences.fullscreenGridConfig
                 )
             )
         }
@@ -560,18 +607,31 @@ class AlertCoordinator(
                 return
             }
 
-            val enabledCameras = inputs.cameras.filter { it.enabled }
-            val visibleCameraIds = when (machineState.layoutMode) {
-                LayoutMode.EMPTY -> emptyList()
-                LayoutMode.FULLSCREEN -> listOfNotNull(machineState.focusedCameraId)
-                    .filter { id -> enabledCameras.any { it.id == id } }
-                LayoutMode.SPLIT -> {
-                    val orderedIds = enabledCameras.map { it.id }
-                    val viewportOverride = inputs.splitVisibleOverride
-                    if (viewportOverride != null) {
-                        orderedIds.filter { it in viewportOverride || it in machineState.alertBadges }
-                    } else {
-                        orderedIds
+            val enabledCameras = inputs.cameras
+                .filter { it.enabled }
+                .sortedWith(compareBy<CameraConfig> { it.sortOrder }.thenBy { it.id })
+            val visibleCameraIds = if (machineState.isImmersiveGrid) {
+                FullscreenGridResolver.resolve(
+                    config = inputs.gridConfig,
+                    enabledCameras = enabledCameras,
+                    promotedAlertCameraIds = machineState.promotedAlertCameraIds,
+                    alertBadges = machineState.alertBadges,
+                    recordingCameraIds = machineState.recordingCameraIds,
+                    activeAudioCameraId = machineState.activeAudioCameraId
+                ).effectiveCameraIds
+            } else {
+                when (machineState.layoutMode) {
+                    LayoutMode.EMPTY -> emptyList()
+                    LayoutMode.FULLSCREEN -> listOfNotNull(machineState.focusedCameraId)
+                        .filter { id -> enabledCameras.any { it.id == id } }
+                    LayoutMode.SPLIT -> {
+                        val orderedIds = enabledCameras.map { it.id }
+                        val viewportOverride = inputs.splitVisibleOverride
+                        if (viewportOverride != null) {
+                            orderedIds.filter { it in viewportOverride || it in machineState.alertBadges }
+                        } else {
+                            orderedIds
+                        }
                     }
                 }
             }
@@ -593,14 +653,26 @@ class AlertCoordinator(
                 return
             }
 
+            val effectiveLayoutIsFullscreen = if (currentState.isImmersiveGrid) {
+                visibleCameraIds.size == 1
+            } else {
+                currentState.layoutMode == LayoutMode.FULLSCREEN
+            }
+            val effectiveAudioCameraId = if (currentState.isImmersiveGrid) {
+                currentState.activeAudioCameraId?.takeIf { it in visibleCameraIds }
+                    ?: visibleCameraIds.firstOrNull()
+            } else {
+                currentState.activeAudioCameraId
+            }
+
             rtspStreamManager.reconcileStreams(
                 shouldStream = true,
                 visibleCameraIds = visibleCameraIds,
                 cameras = enabledCameras,
                 passwords = passwords,
                 qualityOverrides = currentState.qualityOverrides,
-                layoutModeIsFullscreen = currentState.layoutMode == LayoutMode.FULLSCREEN,
-                activeAudioCameraId = currentState.activeAudioCameraId,
+                layoutModeIsFullscreen = effectiveLayoutIsFullscreen,
+                activeAudioCameraId = effectiveAudioCameraId,
                 isMuted = currentState.isMuted
             )
         }
@@ -704,7 +776,8 @@ class AlertCoordinator(
         val isActivityStarted: Boolean,
         val isDisplayOn: Boolean,
         val cameras: List<CameraConfig>,
-        val splitVisibleOverride: Set<String>?
+        val splitVisibleOverride: Set<String>?,
+        val gridConfig: FullscreenGridConfig = FullscreenGridConfig()
     )
 
     companion object {

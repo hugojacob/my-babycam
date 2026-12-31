@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ControlCamera
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -129,6 +130,7 @@ fun LiveFullScreen(
     onRetryTile: (String) -> Unit,
     onAttachSurface: (String, TextureView) -> Unit,
     onDetachSurface: (String) -> Unit,
+    onDetachSurfaceHandle: ((String, TextureView) -> Unit)? = null,
     onCaptureSnapshot: (CameraConfig, TextureView?) -> Unit,
     onToggleRecording: (CameraConfig) -> Unit,
     onJoystickMove: (String, Float, Float) -> Unit,
@@ -136,6 +138,8 @@ fun LiveFullScreen(
     onNavigateLog: () -> Unit,
     onNavigateSettings: () -> Unit,
     onDismissMessage: () -> Unit,
+    onEnterImmersiveGrid: () -> Unit = {},
+    showGridControls: Boolean = true,
     renderVideoSurface: Boolean = true
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -210,6 +214,14 @@ fun LiveFullScreen(
                     }
                 },
                 actions = {
+                    if (showGridControls && uiState.enabledCameras.isNotEmpty()) {
+                        IconButton(
+                            onClick = onEnterImmersiveGrid,
+                            modifier = Modifier.testTag("full_fullscreen_grid_button")
+                        ) {
+                            Icon(Icons.Rounded.Fullscreen, contentDescription = "Fullscreen grid")
+                        }
+                    }
                     if (uiState.enabledCameras.size > 1) {
                         IconButton(
                             onClick = onToggleSplitView,
@@ -265,9 +277,12 @@ fun LiveFullScreen(
                             ptzExpanded = landscapeDrawerOpen && effectiveDrawerTab == 1,
                             renderVideoSurface = renderVideoSurface,
                             onTextureViewReady = { tv ->
+                                val prev = activeTextureView
                                 activeTextureView = tv
                                 if (tv != null) {
                                     onAttachSurface(camera.id, tv)
+                                } else if (onDetachSurfaceHandle != null && prev != null) {
+                                    onDetachSurfaceHandle(camera.id, prev)
                                 } else {
                                     onDetachSurface(camera.id)
                                 }
@@ -361,9 +376,12 @@ fun LiveFullScreen(
                             ptzExpanded = ptzExpanded,
                             renderVideoSurface = renderVideoSurface,
                             onTextureViewReady = { tv ->
+                                val prev = activeTextureView
                                 activeTextureView = tv
                                 if (tv != null) {
                                     onAttachSurface(camera.id, tv)
+                                } else if (onDetachSurfaceHandle != null && prev != null) {
+                                    onDetachSurfaceHandle(camera.id, prev)
                                 } else {
                                     onDetachSurface(camera.id)
                                 }
