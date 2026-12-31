@@ -262,6 +262,47 @@ class RtspStreamManagerTest {
         assertTrue(detachIndices.all { it < firstReleaseIdx })
     }
 
+    @Test
+    fun `SD_SUB unsupported RTSP NPE automatically falls back to HD_MAIN`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val createdPlayers = linkedMapOf<String, FakeStreamPlayer>()
+        val manager = RtspStreamManager(
+            playerFactory = object : StreamPlayerFactory {
+                override fun create(cameraId: String): StreamPlayer =
+                    FakeStreamPlayer(cameraId).also { createdPlayers[cameraId] = it }
+            },
+            audioFocusController = AudioFocusController(),
+            mainDispatcher = dispatcher,
+            startupStaggerMs = 0L
+        )
+        val cam = makeCamera("cam1", 60).copy(subStreamUri = "rtsp://192.168.1.60:554/stream8")
+        val cameras = listOf(cam)
+        val passwords = mapOf("cam1" to "secret")
+
+        manager.reconcileStreams(
+            shouldStream = true,
+            visibleCameraIds = listOf("cam1"),
+            cameras = cameras,
+            passwords = passwords,
+            qualityOverrides = emptyMap(),
+            layoutModeIsFullscreen = false,
+            activeAudioCameraId = "cam1",
+            isMuted = false
+        )
+        runCurrent()
+
+        val player = createdPlayers["cam1"]!!
+        assertEquals(ResolvedStreamTier.SD_SUB, player.lastTier)
+        assertTrue(player.lastUri!!.endsWith("/stream8"))
+
+        // Simulate Media3 RtspClient.startPlayback NullPointerException on Tapo MJPEG stream8
+        player.emitError(ResolvedStreamTier.SD_SUB, "Unexpected runtime error: NullPointerException")
+        runCurrent()
+
+        assertEquals(ResolvedStreamTier.HD_MAIN, player.lastTier)
+        assertTrue(player.lastUri!!.endsWith("/stream1"))
+    }
+
     private class DummyRecordingSink(override val displayName: String) : RecordingSink {
         override fun openFileDescriptor(): Any = Any()
         override suspend fun markComplete() {}
@@ -324,6 +365,16 @@ class RtspStreamManagerTest {
         override suspend fun stopRecording(): Result<String?> {
             _diagnostics.update { it.copy(isRecording = false, isWaitingForKeyframe = false) }
             return Result.success("clip.mp4")
+        }
+
+        fun emitError(tier: ResolvedStreamTier, message: String) {
+            _diagnostics.update {
+                it.copy(
+                    activeTier = tier,
+                    state = PlayerPlaybackState.RECOVERING,
+                    lastError = message
+                )
+            }
         }
 
         override fun stopAndRelease() {

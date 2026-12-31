@@ -557,6 +557,78 @@ class OnvifMediaPtzClientTest {
     }
 
     @Test
+    fun `probeCamera skips Tapo JPEG profile_3 stream8 and selects H264 profile_2 stream2`() = runTest {
+        val tapo3ProfilesXml = """
+            <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"
+                        xmlns:trt="http://www.onvif.org/ver10/media/wsdl"
+                        xmlns:tt="http://www.onvif.org/ver10/schema">
+              <s:Body>
+                <trt:GetProfilesResponse>
+                  <trt:Profiles token="profile_1">
+                    <tt:VideoEncoderConfiguration token="vec_1">
+                      <tt:Encoding>H264</tt:Encoding>
+                      <tt:Resolution><tt:Width>1920</tt:Width><tt:Height>1080</tt:Height></tt:Resolution>
+                      <tt:RateControl><tt:BitrateLimit>2048</tt:BitrateLimit></tt:RateControl>
+                    </tt:VideoEncoderConfiguration>
+                    <tt:PTZConfiguration token="ptz_1"/>
+                  </trt:Profiles>
+                  <trt:Profiles token="profile_2">
+                    <tt:VideoEncoderConfiguration token="vec_2">
+                      <tt:Encoding>H264</tt:Encoding>
+                      <tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution>
+                      <tt:RateControl><tt:BitrateLimit>512</tt:BitrateLimit></tt:RateControl>
+                    </tt:VideoEncoderConfiguration>
+                  </trt:Profiles>
+                  <trt:Profiles token="profile_3">
+                    <tt:VideoEncoderConfiguration token="vec_3">
+                      <tt:Encoding>JPEG</tt:Encoding>
+                      <tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution>
+                      <tt:RateControl><tt:BitrateLimit>256</tt:BitrateLimit></tt:RateControl>
+                    </tt:VideoEncoderConfiguration>
+                  </trt:Profiles>
+                </trt:GetProfilesResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val body = request.body.readUtf8()
+                return when {
+                    body.contains("GetSystemDateAndTime") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_system_date_time.xml"))
+                    body.contains("GetServices") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_services.xml"))
+                    body.contains("GetProfiles") ->
+                        MockResponse().setBody(tapo3ProfilesXml)
+                    body.contains("GetStreamUri") && body.contains("profile_1") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_stream_uri.xml"))
+                    body.contains("GetStreamUri") && body.contains("profile_2") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_stream_uri.xml").replace("stream1", "stream2"))
+                    body.contains("GetStreamUri") && body.contains("profile_3") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_stream_uri.xml").replace("stream1", "stream8"))
+                    body.contains("GetConfigurationOptions") ->
+                        MockResponse().setBody(TestFixtures.load("tapo_get_ptz_options.xml"))
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val client = OnvifMediaPtzClient(
+            baseHttpClient = baseHttpClient,
+            pullParserProvider = kxmlPullParserProvider(),
+            clockProvider = clock,
+            lanPolicy = testLoopbackLanPolicy
+        )
+        val result = client.probeCamera("127.0.0.1", server.port, "cam_local", "pass123").getOrThrow()
+
+        assertEquals("profile_1", result.mainProfileToken)
+        assertEquals("rtsp://192.168.1.50:554/stream1", result.mainStreamUri)
+        assertEquals("profile_2", result.subProfileToken)
+        assertEquals("rtsp://192.168.1.50:554/stream2", result.subStreamUri)
+    }
+
+    @Test
     fun `E2 enforcement exposes zero preset home or patrol methods`() {
         val forbidden = listOf(
             "preset", "home", "tour", "patrol"

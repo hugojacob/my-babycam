@@ -165,14 +165,23 @@ class OnvifMediaPtzClient(
             initialOffsetMs = getClockOffsetMs(host, port, clockOffsetMs)
         )
 
-        val rankedByAreaDesc = profiles.sortedWith(
+        // Filter out non-RTSP-playable video encodings (e.g., Tapo C200 profile_3 JPEG/MJPEG stream8)
+        // which Media3 RtspMediaSource cannot play, and prefer H.264 profiles when available.
+        val playableProfiles = profiles
+            .filter { !isUnsupportedRtspVideoEncoding(it.videoEncoding) }
+            .ifEmpty { profiles }
+        val h264Profiles = playableProfiles
+            .filter { isH264Encoding(it.videoEncoding) }
+            .ifEmpty { playableProfiles }
+
+        val rankedByAreaDesc = h264Profiles.sortedWith(
             compareByDescending<SoapParser.ParsedProfile> { it.width.toLong() * it.height.toLong() }
                 .thenByDescending { it.bitrateLimit }
         )
         val mainProfile = rankedByAreaDesc.firstOrNull()
 
-        val viableSubCandidates = profiles.filter { it.width >= 320 && it.height >= 240 }
-        val subPool = viableSubCandidates.ifEmpty { profiles }
+        val viableSubCandidates = h264Profiles.filter { it.width >= 320 && it.height >= 240 }
+        val subPool = viableSubCandidates.ifEmpty { h264Profiles }
         val subProfile = subPool.minWithOrNull(
             compareBy<SoapParser.ParsedProfile> { it.width.toLong() * it.height.toLong() }
                 .thenBy { it.bitrateLimit }
@@ -800,6 +809,16 @@ class OnvifMediaPtzClient(
             c.contains("NotAuthorized", ignoreCase = true) ||
             r.contains("FailedAuthentication", ignoreCase = true) ||
             r.contains("NotAuthorized", ignoreCase = true)
+    }
+
+    private fun isUnsupportedRtspVideoEncoding(encoding: String?): Boolean {
+        val norm = encoding?.trim()?.uppercase(Locale.US) ?: return false
+        return norm == "JPEG" || norm == "MJPEG" || norm == "MJPG"
+    }
+
+    private fun isH264Encoding(encoding: String?): Boolean {
+        val norm = encoding?.trim()?.uppercase(Locale.US) ?: return false
+        return norm == "H264" || norm == "H.264" || norm == "AVC"
     }
 
     private fun hostPortKey(host: String, port: Int): String = "$host:$port"
