@@ -1,5 +1,7 @@
 # BabyCam
 
+[![BabyCam CI](https://github.com/hugojacob/my-babycam/actions/workflows/ci.yml/badge.svg)](https://github.com/hugojacob/my-babycam/actions/workflows/ci.yml)
+
 A **100% local-LAN Android 15+ baby monitor app** that turns a dedicated Android phone into an always-ready monitor for ONVIF IP cameras (tested against TP-Link Tapo C200).
 
 BabyCam streams live RTSP video and audio directly over your home Wi-Fi, wakes the screen automatically when the Tapo app raises a **Baby Cry** notification (or optional local ONVIF camera motion) during your configured per-camera schedules, and lets Android naturally put the screen back to sleep afterward.
