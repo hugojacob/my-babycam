@@ -8,10 +8,13 @@ package com.babycam.core.onvif
 import com.babycam.core.model.security.LanPolicy
 import com.babycam.core.model.security.LocalSubnetValidator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.Inet4Address
@@ -60,15 +63,22 @@ class OnvifDiscoveryClient internal constructor(
         require(multicastPort in 1..65535) { "multicastPort out of range: $multicastPort" }
 
         return multicastGuard.withMulticastLock("BabyCam:OnvifDiscovery") { binding ->
-            withContext(Dispatchers.IO) {
-                val targetAddress = InetAddress.getByName(multicastGroup)
+            coroutineScope {
                 val socket = socketFactory(binding?.localIpv4Address)
-                val job = currentCoroutineContext()[Job]
-                val cancellationHandle = job?.invokeOnCompletion {
-                    runCatching { socket.close() }
+                val closeOnCancelJob = launch(
+                    context = Dispatchers.Unconfined,
+                    start = CoroutineStart.UNDISPATCHED
+                ) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        runCatching { socket.close() }
+                    }
                 }
 
-                try {
+                withContext(Dispatchers.IO) {
+                    val targetAddress = InetAddress.getByName(multicastGroup)
+                    try {
                     if (binding != null) {
                         binding.socketBinder(socket)
                         runCatching { socket.networkInterface = binding.networkInterface }
@@ -156,8 +166,9 @@ class OnvifDiscoveryClient internal constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } finally {
-                    cancellationHandle?.dispose()
+                    closeOnCancelJob.cancel()
                     runCatching { socket.close() }
+                }
                 }
             }
         }

@@ -6,6 +6,7 @@
 package com.babycam.core.onvif
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,8 @@ import java.net.NetworkInterface
 import java.net.SocketAddress
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -35,6 +38,7 @@ class OnvifDiscoveryClientTest {
         val sentPorts = CopyOnWriteArrayList<Int>()
         var configuredBufferSize: Int = 0
         var wasClosed = AtomicBoolean(false)
+        val receiveBlockedLatch = CountDownLatch(1)
         private val sendCounter = AtomicInteger(0)
         private val pendingResponses = ArrayDeque<ByteArray>()
 
@@ -63,6 +67,7 @@ class OnvifDiscoveryClientTest {
                 return
             }
             if (blockOnReceiveWhenEmpty) {
+                receiveBlockedLatch.countDown()
                 while (!isClosed) {
                     Thread.sleep(20)
                 }
@@ -249,10 +254,10 @@ class OnvifDiscoveryClientTest {
             nanoTimeProvider = System::nanoTime
         )
 
-        val job = async {
+        val job = async(Dispatchers.Default) {
             client.discover(timeoutMs = 10_000L)
         }
-        delay(40L)
+        assertTrue(fakeSocket.receiveBlockedLatch.await(3, TimeUnit.SECONDS))
         job.cancel()
         val outcome = runCatching { job.await() }
 
