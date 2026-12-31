@@ -583,10 +583,13 @@ echo "[e2e] ONVIF Stats: $stats_json"
 import json, sys
 stats = json.loads(sys.argv[1])
 assert stats["preset_calls"] == 0, f"E2 violation: preset_calls={stats['preset_calls']}"
+assert stats["jpeg_stream_uri_calls"] == 0, f"Tapo C200 regression: client requested JPEG profile_3 stream8 ({stats})"
+assert stats["ptz_timeout_faults"] >= 1, f"Expected Tapo C200 <tptz:Timeout> fault + retry, got {stats}"
 assert stats["continuous_move_calls"] >= 1, f"Expected continuous_move_calls >= 1, got {stats}"
 assert stats["stop_calls"] >= 1, f"Expected stop_calls >= 1, got {stats}"
+assert stats["loopback_wsa_to_verified"] >= 1, f"Expected Tapo 127.0.0.1 SubscriptionReference wsa:To preservation, got {stats}"
 assert stats["motion_events_sent"] >= 1, f"Expected motion_events_sent >= 1, got {stats}"
-print("[e2e] ONVIF stats assertions PASSED.")
+print("[e2e] ONVIF stats assertions PASSED (including Tapo C200 quirks).")
 PY
 
 echo "[e2e] ALL E2E VERIFICATION CHECKS PASSED!"
