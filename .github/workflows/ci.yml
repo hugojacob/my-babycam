@@ -118,7 +118,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e-emulator:
-    name: Full E2E Emulator Suite (Option A — 100% Docker KVM)
+    name: Full E2E Emulator Suite (Docker KVM)
     runs-on: ubuntu-latest
     needs: build-and-test
     timeout-minutes: 45
@@ -187,7 +187,7 @@ jobs:
           cache-from: type=gha,scope=emulator-kvm
           cache-to: type=gha,mode=max,scope=emulator-kvm
 
-      - name: Run full 100% Dockerized E2E suite (Option A)
+      - name: Run full Dockerized E2E suite
         env:
           CI_GRADLE_CACHE_DIR: /tmp/babycam-gradle-cache
         run: |
