@@ -88,9 +88,13 @@ jobs:
             babycam-test-runner:local \
             /workspace/docker/scripts/run_unit_and_build.sh
 
+      - name: Restore workspace & Gradle cache ownership for runner
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "${{ github.workspace }}" /tmp/babycam-gradle-cache || true
+
       - name: Stage Debug and Release APKs
         run: |
-          sudo chmod -R a+rX build app/build core || true
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/babycam-debug.apk
           cp app/build/outputs/apk/release/app-release.apk dist/babycam-release.apk
@@ -208,7 +212,7 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-logs
           docker compose -f docker/docker-compose.yml -f docker/docker-compose.ci.yml --profile e2e-kvm logs --no-color > /tmp/e2e-logs/docker-compose.log || true
-          sudo chmod -R a+rX app/build core || true
+          sudo chown -R "$(id -u):$(id -g)" "${{ github.workspace }}" /tmp/babycam-gradle-cache || true
 
       - name: Upload E2E logs and androidTest reports
         if: always()
