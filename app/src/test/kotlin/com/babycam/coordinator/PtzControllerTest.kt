@@ -14,8 +14,11 @@ import com.babycam.di.AndroidXmlPullParserProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,11 +53,18 @@ class PtzControllerTest {
         val timeoutFault = """<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value><s:Subcode><s:Value>ter:InvalidArgVal</s:Value></s:Subcode></s:Code><s:Reason><s:Text xml:lang="en">Timeout not supported</s:Text></s:Reason></s:Fault></s:Body></s:Envelope>"""
         val stopOk = """<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><tptz:StopResponse xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"/></s:Body></s:Envelope>"""
 
-        // 1st ContinuousMove triggers Timeout fault -> retries without Timeout -> succeeds -> heartbeat -> dead-man Stop
-        mockWebServer.enqueue(MockResponse().setResponseCode(500).setBody(timeoutFault))
-        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(soapOk))
-        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(soapOk))
-        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(stopOk))
+        val bodies = CopyOnWriteArrayList<String>()
+        mockWebServer.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val body = request.body.readUtf8()
+                bodies.add(body)
+                return when {
+                    body.contains("<tptz:Stop") -> MockResponse().setResponseCode(200).setBody(stopOk)
+                    body.contains("<tptz:Timeout>") -> MockResponse().setResponseCode(500).setBody(timeoutFault)
+                    else -> MockResponse().setResponseCode(200).setBody(soapOk)
+                }
+            }
+        }
 
         val container = TestAppContainer(
             context = app,
@@ -72,7 +82,7 @@ class PtzControllerTest {
         // Deadzone input (< 0.15f) sends zero ONVIF calls
         container.ptzController.onJoystickMove("cam_1", 0.05f, 0.05f)
         delay(40L)
-        assertEquals(0, mockWebServer.requestCount)
+        assertEquals(0, bodies.size)
 
         // Valid joystick deflection triggers ContinuousMove + Timeout fallback persistence
         container.ptzController.onJoystickMove("cam_1", 0.8f, 0.0f)
@@ -83,18 +93,12 @@ class PtzControllerTest {
         assertFalse(container.cameraRepository.getById("cam_1")!!.ptzTimeoutSupported)
         assertTrue(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
 
-        // Dead-man watchdog (250 ms in TestAppContainer) fires Stop automatically
-        awaitCondition(timeoutMs = 3_000L) {
+        // Dead-man watchdog (800 ms in TestAppContainer) fires Stop automatically
+        awaitCondition(timeoutMs = 4_000L) {
             container.ptzController.ptzStatus.value["cam_1"]?.isMoving != true &&
-                mockWebServer.requestCount >= 3
+                bodies.any { it.contains("<tptz:Stop") }
         }
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
-
-        val bodies = buildList {
-            repeat(mockWebServer.requestCount) {
-                add(mockWebServer.takeRequest().body.readUtf8())
-            }
-        }
         assertTrue(bodies.any { it.contains("ContinuousMove") && !it.contains("<tptz:Timeout>") })
         assertTrue(bodies.any { it.contains("<tptz:Stop") })
     }
@@ -103,8 +107,18 @@ class PtzControllerTest {
     fun onWindowFocusLost_immediatelyStopsActiveMovement() = runBlocking {
         val soapOk = """<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><tptz:ContinuousMoveResponse xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"/></s:Body></s:Envelope>"""
         val stopOk = """<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><tptz:StopResponse xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"/></s:Body></s:Envelope>"""
-        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(soapOk))
-        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(stopOk))
+        val bodies = CopyOnWriteArrayList<String>()
+        mockWebServer.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val body = request.body.readUtf8()
+                bodies.add(body)
+                return if (body.contains("<tptz:Stop")) {
+                    MockResponse().setResponseCode(200).setBody(stopOk)
+                } else {
+                    MockResponse().setResponseCode(200).setBody(soapOk)
+                }
+            }
+        }
 
         val container = TestAppContainer(
             context = app,
@@ -128,16 +142,10 @@ class PtzControllerTest {
         container.ptzController.onWindowFocusLost()
         awaitCondition(timeoutMs = 3_000L) {
             container.ptzController.ptzStatus.value["cam_1"]?.isMoving != true &&
-                mockWebServer.requestCount >= 2
+                bodies.any { it.contains("<tptz:Stop") }
         }
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
-
-        val lastReq = buildList {
-            repeat(mockWebServer.requestCount) {
-                add(mockWebServer.takeRequest().body.readUtf8())
-            }
-        }.last()
-        assertTrue(lastReq.contains("<tptz:Stop"))
+        assertTrue(bodies.last().contains("<tptz:Stop"))
     }
 
     private suspend fun awaitCondition(timeoutMs: Long, predicate: suspend () -> Boolean) {

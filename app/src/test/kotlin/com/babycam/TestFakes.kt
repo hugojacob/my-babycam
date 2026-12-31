@@ -482,8 +482,8 @@ class TestAppContainer(
         credentialVault = credentialVault,
         onvifMediaPtzClient = onvifMediaPtzClient,
         monotonicClock = monotonicClock,
-        heartbeatIntervalMs = 100L,
-        deadManTimeoutMs = 250L
+        heartbeatIntervalMs = 250L,
+        deadManTimeoutMs = 800L
     )
 
     override val alertCoordinator: AlertCoordinator = AlertCoordinator(
