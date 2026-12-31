@@ -53,8 +53,11 @@ ENTRYPOINT ["/opt/babycam-e2e/start_mock_cameras.sh"]
 
 # -----------------------------------------------------------------------------
 # Stage 3: Shared Android SDK + JDK 21 Base
+# Google's Linux Android SDK build-tools (aapt2), platform-tools (adb), and
+# Robolectric native runtime ship x86_64 ELF binaries, so pin linux/amd64
+# (native on Linux CI, transparent qemu-x86_64/Rosetta on Apple Silicon Podman).
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:21-jdk-jammy AS android-sdk-base
+FROM --platform=linux/amd64 eclipse-temurin:21-jdk-jammy AS android-sdk-base
 
 ARG ANDROID_CMDLINE_TOOLS_URL=https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
 ARG COMPILE_SDK=36

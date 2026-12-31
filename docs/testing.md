@@ -66,10 +66,12 @@ docker compose -f docker/docker-compose.yml --profile mock up mock-cameras
 # Full E2E on macOS (Dockerized mock cameras + test runner -> native macOS AVD on host.docker.internal:5555)
 docker compose -f docker/docker-compose.yml --profile e2e-macos run --rm e2e-runner-macos
 
-# Full 100% Dockerized E2E on Linux /dev/kvm hosts & GitHub Actions CI (Option A)
+# Full 100% Dockerized E2E on Linux /dev/kvm hosts & GitHub Actions CI
 docker compose -f docker/docker-compose.yml --profile e2e-kvm up \
   --abort-on-container-exit --exit-code-from e2e-runner-kvm
 ```
+
+> **Podman on macOS (Apple Silicon):** Replace `docker compose` with `podman compose`. `mock-cameras` runs natively on `arm64`, while `test-runner` uses `linux/amd64` (required by Google's Linux Android SDK `adb`/`aapt2` binaries). If a local Android emulator already occupies `:8554` for gRPC, pass `MOCK_RTSP_HOST_PORT=18554`. For full local `test-runner` runs (including Robolectric/Roborazzi), allocating 6–8 GiB RAM to `podman-machine-default` is recommended (`run_unit_and_build.sh` automatically caps Gradle/Kotlin heap when container RAM is under 6 GiB).
 
 ### GitHub Actions CI (`.github/workflows/ci.yml`)
 - **`build-and-test`**: Runs `test-runner` in Docker, verifies unit/Robolectric/Roborazzi/JaCoCo/Lint, builds & checks R2 isolation on **both** `babycam-debug.apk` and `babycam-release.apk`, and uploads them as workflow artifacts (`babycam-apks`).
