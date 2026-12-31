@@ -303,6 +303,46 @@ class RtspStreamManagerTest {
         assertTrue(player.lastUri!!.endsWith("/stream1"))
     }
 
+    @Test
+    fun `detachSurface ignores stale surface handle after a newer TextureView attaches`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val events = mutableListOf<String>()
+        val manager = RtspStreamManager(
+            playerFactory = object : StreamPlayerFactory {
+                override fun create(cameraId: String): StreamPlayer =
+                    FakeStreamPlayer(cameraId, eventLog = events)
+            },
+            audioFocusController = AudioFocusController(),
+            mainDispatcher = dispatcher,
+            startupStaggerMs = 0L
+        )
+        val cam = makeCamera("cam1", 60)
+        manager.reconcileStreams(
+            shouldStream = true,
+            visibleCameraIds = listOf("cam1"),
+            cameras = listOf(cam),
+            passwords = mapOf("cam1" to "secret"),
+            qualityOverrides = emptyMap(),
+            layoutModeIsFullscreen = false,
+            activeAudioCameraId = "cam1",
+            isMuted = false
+        )
+
+        val oldSurface = Any()
+        val newSurface = Any()
+        manager.attachSurface("cam1", oldSurface)
+        manager.attachSurface("cam1", newSurface)
+        events.clear()
+
+        // Outgoing screen disposing oldSurface must NOT detach newSurface
+        manager.detachSurface("cam1", oldSurface)
+        assertTrue(events.none { it.endsWith(":detach") })
+
+        // Disposing the active newSurface detaches cleanly
+        manager.detachSurface("cam1", newSurface)
+        assertTrue(events.any { it == "cam1:detach" })
+    }
+
     private class DummyRecordingSink(override val displayName: String) : RecordingSink {
         override fun openFileDescriptor(): Any = Any()
         override suspend fun markComplete() {}

@@ -49,7 +49,9 @@ data class WakeAlertState(
     val alertBadges: Map<String, AlertBadgeInfo> = emptyMap(),
     val audioPriorityCryUntilElapsedMs: Long = 0L,
     val qualityOverrides: Map<String, StreamQualityMode> = emptyMap(),
-    val recordingCameraIds: Set<String> = emptySet()
+    val recordingCameraIds: Set<String> = emptySet(),
+    val isImmersiveGrid: Boolean = false,
+    val promotedAlertCameraIds: List<String> = emptyList()
 ) {
     val shouldStream: Boolean
         get() = lifecycleState != MonitorLifecycleState.IDLE_SCREEN_OFF &&
@@ -61,22 +63,44 @@ sealed interface WakeAlertAction {
     data class AlertEligible(
         val cameraId: String,
         val triggerType: TriggerType,
-        val enabledCameraIds: List<String>
+        val enabledCameraIds: List<String>,
+        val preferImmersiveOnSplit: Boolean = false,
+        val visibleGridCameraIds: List<String> = emptyList()
     ) : WakeAlertAction
 
     data class UserOpenManual(
         val cameraId: String? = null,
         val enabledCameraIds: List<String>,
-        val defaultSplitAutoAudioCameraId: String? = null
+        val defaultSplitAutoAudioCameraId: String? = null,
+        val preferImmersiveOnSplit: Boolean = false
     ) : WakeAlertAction
 
     data class UserToggleLayout(
         val cameraId: String? = null,
         val enabledCameraIds: List<String>,
+        val defaultSplitAutoAudioCameraId: String? = null,
+        val preferImmersiveOnSplit: Boolean = false
+    ) : WakeAlertAction
+
+    data class UserSetImmersiveGrid(
+        val enabled: Boolean,
+        val visibleGridCameraIds: List<String> = emptyList()
+    ) : WakeAlertAction
+
+    data class UserApplyGridConfig(
+        val visibleGridCameraIds: List<String>,
         val defaultSplitAutoAudioCameraId: String? = null
     ) : WakeAlertAction
 
-    data class UserSelectAudioCamera(val cameraId: String) : WakeAlertAction
+    data class UserDismissPromotedAlert(
+        val cameraId: String,
+        val fallbackAudioCameraId: String? = null
+    ) : WakeAlertAction
+
+    data class UserSelectAudioCamera(
+        val cameraId: String,
+        val unmuteIfMuted: Boolean = false
+    ) : WakeAlertAction
     data object UserToggleMute : WakeAlertAction
     data class UserCycleQualityOverride(val cameraId: String) : WakeAlertAction
     data class RecordingStateChanged(val recordingCameraIds: Set<String>) : WakeAlertAction
@@ -92,7 +116,8 @@ sealed interface WakeAlertAction {
         val enabledCameraIds: List<String>,
         val defaultSplitAutoAudioCameraId: String? = null,
         val requestedCameraId: String? = null,
-        val preserveManualCallerLayout: Boolean = false
+        val preserveManualCallerLayout: Boolean = false,
+        val preferImmersiveOnSplit: Boolean = false
     ) : WakeAlertAction
 
     data object BeginExternalSettingsReturnTtl : WakeAlertAction
@@ -155,6 +180,9 @@ class WakeAlertStateMachine(
             is WakeAlertAction.AlertEligible -> handleAlertEligible(prev, action, nowMono)
             is WakeAlertAction.UserOpenManual -> handleUserOpenManual(prev, action, nowMono)
             is WakeAlertAction.UserToggleLayout -> handleUserToggleLayout(prev, action)
+            is WakeAlertAction.UserSetImmersiveGrid -> handleUserSetImmersiveGrid(prev, action)
+            is WakeAlertAction.UserApplyGridConfig -> handleUserApplyGridConfig(prev, action)
+            is WakeAlertAction.UserDismissPromotedAlert -> handleUserDismissPromotedAlert(prev, action)
             is WakeAlertAction.UserSelectAudioCamera -> handleUserSelectAudio(prev, action)
             WakeAlertAction.UserToggleMute -> handleUserToggleMute(prev)
             is WakeAlertAction.UserCycleQualityOverride -> handleCycleQuality(prev, action)
@@ -211,6 +239,15 @@ class WakeAlertStateMachine(
             nowMono = nowMono
         )
 
+        val promotedForImmersive = if (prev.isImmersiveGrid &&
+            action.visibleGridCameraIds.isNotEmpty() &&
+            action.cameraId !in action.visibleGridCameraIds
+        ) {
+            (prev.promotedAlertCameraIds + action.cameraId).distinct()
+        } else {
+            prev.promotedAlertCameraIds.filter { it in action.enabledCameraIds }
+        }
+
         return when (prev.lifecycleState) {
             MonitorLifecycleState.IDLE_SCREEN_OFF -> {
                 val next = prev.copy(
@@ -226,7 +263,9 @@ class WakeAlertStateMachine(
                         nowMono + CRY_PRIORITY_DWELL_MS
                     } else {
                         0L
-                    }
+                    },
+                    isImmersiveGrid = false,
+                    promotedAlertCameraIds = emptyList()
                 )
                 TransitionResult(
                     previousState = prev,
@@ -251,7 +290,9 @@ class WakeAlertStateMachine(
                             nowMono + CRY_PRIORITY_DWELL_MS
                         } else {
                             prev.audioPriorityCryUntilElapsedMs
-                        }
+                        },
+                        isImmersiveGrid = prev.isImmersiveGrid,
+                        promotedAlertCameraIds = if (prev.isImmersiveGrid) promotedForImmersive else emptyList()
                     )
                     TransitionResult(
                         previousState = prev,
@@ -263,6 +304,7 @@ class WakeAlertStateMachine(
                         alertOutcome = AlertOutcome.REFRESHED_WAKE_FULLSCREEN
                     )
                 } else {
+                    val nextImmersive = prev.isImmersiveGrid || action.preferImmersiveOnSplit
                     val next = prev.copy(
                         lifecycleState = MonitorLifecycleState.ALERT_SPLIT_MULTI,
                         layoutMode = LayoutMode.SPLIT,
@@ -272,7 +314,9 @@ class WakeAlertStateMachine(
                         preSettingsLayoutMode = null,
                         preSettingsFocusedCameraId = null,
                         alertBadges = updatedBadges,
-                        audioPriorityCryUntilElapsedMs = nextCryUntil
+                        audioPriorityCryUntilElapsedMs = nextCryUntil,
+                        isImmersiveGrid = nextImmersive,
+                        promotedAlertCameraIds = if (nextImmersive) promotedForImmersive else emptyList()
                     )
                     TransitionResult(
                         previousState = prev,
@@ -296,7 +340,8 @@ class WakeAlertStateMachine(
                     preSettingsLayoutMode = null,
                     preSettingsFocusedCameraId = null,
                     alertBadges = updatedBadges,
-                    audioPriorityCryUntilElapsedMs = nextCryUntil
+                    audioPriorityCryUntilElapsedMs = nextCryUntil,
+                    promotedAlertCameraIds = if (prev.isImmersiveGrid) promotedForImmersive else emptyList()
                 )
                 TransitionResult(
                     previousState = prev,
@@ -328,7 +373,9 @@ class WakeAlertStateMachine(
                             nowMono + CRY_PRIORITY_DWELL_MS
                         } else {
                             prev.audioPriorityCryUntilElapsedMs
-                        }
+                        },
+                        isImmersiveGrid = prev.isImmersiveGrid,
+                        promotedAlertCameraIds = if (prev.isImmersiveGrid) promotedForImmersive else emptyList()
                     )
                     TransitionResult(
                         previousState = prev,
@@ -341,6 +388,7 @@ class WakeAlertStateMachine(
                     )
                 } else {
                     val switchedFromFullscreen = prev.layoutMode == LayoutMode.FULLSCREEN
+                    val nextImmersive = prev.isImmersiveGrid || (switchedFromFullscreen && action.preferImmersiveOnSplit)
                     val next = prev.copy(
                         lifecycleState = MonitorLifecycleState.MANUAL_VIEWING,
                         layoutMode = LayoutMode.SPLIT,
@@ -350,7 +398,9 @@ class WakeAlertStateMachine(
                         preSettingsLayoutMode = null,
                         preSettingsFocusedCameraId = null,
                         alertBadges = updatedBadges,
-                        audioPriorityCryUntilElapsedMs = nextCryUntil
+                        audioPriorityCryUntilElapsedMs = nextCryUntil,
+                        isImmersiveGrid = nextImmersive,
+                        promotedAlertCameraIds = if (nextImmersive) promotedForImmersive else emptyList()
                     )
                     TransitionResult(
                         previousState = prev,
@@ -382,11 +432,13 @@ class WakeAlertStateMachine(
             base = prev.copy(
                 preSettingsLayoutMode = null,
                 preSettingsFocusedCameraId = null,
-                alertBadges = prunedBadges
+                alertBadges = prunedBadges,
+                promotedAlertCameraIds = emptyList()
             ),
             requestedCameraId = action.cameraId,
             enabledCameraIds = action.enabledCameraIds,
-            defaultSplitAutoAudioCameraId = action.defaultSplitAutoAudioCameraId
+            defaultSplitAutoAudioCameraId = action.defaultSplitAutoAudioCameraId,
+            preferImmersiveOnSplit = action.preferImmersiveOnSplit
         )
         val effects = if (next.shouldStream) {
             listOf(WakeSideEffect.UpdateAudioAndStreams)
@@ -411,13 +463,15 @@ class WakeAlertStateMachine(
             val next = prev.copy(
                 layoutMode = LayoutMode.EMPTY,
                 focusedCameraId = null,
-                activeAudioCameraId = null
+                activeAudioCameraId = null,
+                isImmersiveGrid = false,
+                promotedAlertCameraIds = emptyList()
             )
             return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
         }
 
         val targetCam = action.cameraId?.takeIf { it in enabled }
-        val next = if (targetCam != null && (prev.layoutMode == LayoutMode.SPLIT || prev.focusedCameraId != targetCam)) {
+        val next = if (targetCam != null && (prev.layoutMode == LayoutMode.SPLIT || prev.focusedCameraId != targetCam || prev.isImmersiveGrid)) {
             val nextLifecycle = when (prev.lifecycleState) {
                 MonitorLifecycleState.ALERT_SPLIT_MULTI -> MonitorLifecycleState.ALERT_FULLSCREEN
                 else -> prev.lifecycleState
@@ -426,7 +480,9 @@ class WakeAlertStateMachine(
                 lifecycleState = nextLifecycle,
                 layoutMode = LayoutMode.FULLSCREEN,
                 focusedCameraId = targetCam,
-                activeAudioCameraId = targetCam
+                activeAudioCameraId = targetCam,
+                isImmersiveGrid = false,
+                promotedAlertCameraIds = emptyList()
             )
         } else if (enabled.size > 1) {
             val nextLifecycle = when (prev.lifecycleState) {
@@ -440,7 +496,9 @@ class WakeAlertStateMachine(
                 lifecycleState = nextLifecycle,
                 layoutMode = LayoutMode.SPLIT,
                 focusedCameraId = null,
-                activeAudioCameraId = splitAudio
+                activeAudioCameraId = splitAudio,
+                isImmersiveGrid = action.preferImmersiveOnSplit,
+                promotedAlertCameraIds = emptyList()
             )
         } else {
             val sole = enabled.first()
@@ -452,10 +510,77 @@ class WakeAlertStateMachine(
                 lifecycleState = nextLifecycle,
                 layoutMode = LayoutMode.FULLSCREEN,
                 focusedCameraId = sole,
-                activeAudioCameraId = sole
+                activeAudioCameraId = sole,
+                isImmersiveGrid = false,
+                promotedAlertCameraIds = emptyList()
             )
         }
 
+        return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
+    }
+
+    private fun handleUserSetImmersiveGrid(
+        prev: WakeAlertState,
+        action: WakeAlertAction.UserSetImmersiveGrid
+    ): TransitionResult {
+        if (!prev.shouldStream) return TransitionResult(prev, prev, emptyList())
+        if (action.enabled) {
+            val visibleIds = action.visibleGridCameraIds
+            val nextAudio = if (visibleIds.isNotEmpty() && prev.activeAudioCameraId !in visibleIds) {
+                visibleIds.first()
+            } else {
+                prev.activeAudioCameraId
+            }
+            val next = prev.copy(
+                isImmersiveGrid = true,
+                activeAudioCameraId = nextAudio
+            )
+            return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
+        } else {
+            val next = prev.copy(
+                isImmersiveGrid = false,
+                promotedAlertCameraIds = emptyList()
+            )
+            return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
+        }
+    }
+
+    private fun handleUserApplyGridConfig(
+        prev: WakeAlertState,
+        action: WakeAlertAction.UserApplyGridConfig
+    ): TransitionResult {
+        if (!prev.shouldStream) return TransitionResult(prev, prev, emptyList())
+        val visibleIds = action.visibleGridCameraIds
+        val nextAudio = when {
+            visibleIds.isEmpty() -> prev.activeAudioCameraId
+            prev.activeAudioCameraId in visibleIds -> prev.activeAudioCameraId
+            action.defaultSplitAutoAudioCameraId in visibleIds -> action.defaultSplitAutoAudioCameraId
+            else -> visibleIds.first()
+        }
+        val next = prev.copy(
+            activeAudioCameraId = nextAudio,
+            promotedAlertCameraIds = emptyList()
+        )
+        return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
+    }
+
+    private fun handleUserDismissPromotedAlert(
+        prev: WakeAlertState,
+        action: WakeAlertAction.UserDismissPromotedAlert
+    ): TransitionResult {
+        if (action.cameraId !in prev.promotedAlertCameraIds) {
+            return TransitionResult(prev, prev, emptyList())
+        }
+        val remaining = prev.promotedAlertCameraIds.filterNot { it == action.cameraId }
+        val nextAudio = if (prev.activeAudioCameraId == action.cameraId && action.fallbackAudioCameraId != null) {
+            action.fallbackAudioCameraId
+        } else {
+            prev.activeAudioCameraId
+        }
+        val next = prev.copy(
+            promotedAlertCameraIds = remaining,
+            activeAudioCameraId = nextAudio
+        )
         return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
     }
 
@@ -467,6 +592,7 @@ class WakeAlertStateMachine(
         // Manual speaker taps override cry priority dwell immediately
         val next = prev.copy(
             activeAudioCameraId = action.cameraId,
+            isMuted = if (action.unmuteIfMuted) false else prev.isMuted,
             audioPriorityCryUntilElapsedMs = 0L
         )
         return TransitionResult(prev, next, listOf(WakeSideEffect.UpdateAudioAndStreams))
@@ -527,6 +653,7 @@ class WakeAlertStateMachine(
         val sanitizedBadges = pruneBadges(prev.alertBadges, nowMono).filterKeys { it in enabledSet }
         val sanitizedQuality = prev.qualityOverrides.filterKeys { it in enabledSet }
         val sanitizedRecording = prev.recordingCameraIds.filterTo(LinkedHashSet()) { it in enabledSet }
+        val sanitizedPromoted = prev.promotedAlertCameraIds.filter { it in enabledSet }
 
         if (prev.lifecycleState == MonitorLifecycleState.IDLE_SCREEN_OFF ||
             prev.lifecycleState == MonitorLifecycleState.SETTINGS_GUARD
@@ -534,7 +661,9 @@ class WakeAlertStateMachine(
             val next = prev.copy(
                 alertBadges = sanitizedBadges,
                 qualityOverrides = sanitizedQuality,
-                recordingCameraIds = sanitizedRecording
+                recordingCameraIds = sanitizedRecording,
+                promotedAlertCameraIds = emptyList(),
+                isImmersiveGrid = false
             )
             return TransitionResult(prev, next, emptyList())
         }
@@ -547,7 +676,9 @@ class WakeAlertStateMachine(
                     activeAudioCameraId = null,
                     alertBadges = sanitizedBadges,
                     qualityOverrides = sanitizedQuality,
-                    recordingCameraIds = sanitizedRecording
+                    recordingCameraIds = sanitizedRecording,
+                    isImmersiveGrid = false,
+                    promotedAlertCameraIds = emptyList()
                 )
             }
             enabled.size == 1 -> {
@@ -564,14 +695,17 @@ class WakeAlertStateMachine(
                     activeAudioCameraId = sole,
                     alertBadges = sanitizedBadges,
                     qualityOverrides = sanitizedQuality,
-                    recordingCameraIds = sanitizedRecording
+                    recordingCameraIds = sanitizedRecording,
+                    isImmersiveGrid = prev.isImmersiveGrid,
+                    promotedAlertCameraIds = emptyList()
                 )
             }
             else -> {
                 val base = prev.copy(
                     alertBadges = sanitizedBadges,
                     qualityOverrides = sanitizedQuality,
-                    recordingCameraIds = sanitizedRecording
+                    recordingCameraIds = sanitizedRecording,
+                    promotedAlertCameraIds = sanitizedPromoted
                 )
                 when (base.layoutMode) {
                     LayoutMode.EMPTY -> {
@@ -635,7 +769,9 @@ class WakeAlertStateMachine(
             focusedCameraId = null,
             activeAudioCameraId = null,
             preSettingsLayoutMode = if (preserveSnapshot) prev.layoutMode else null,
-            preSettingsFocusedCameraId = if (preserveSnapshot) prev.focusedCameraId else null
+            preSettingsFocusedCameraId = if (preserveSnapshot) prev.focusedCameraId else null,
+            isImmersiveGrid = false,
+            promotedAlertCameraIds = emptyList()
         )
         val effects = if (wasStreaming) listOf(WakeSideEffect.StopStreamsForSettings) else emptyList()
         return TransitionResult(prev, next, effects)
@@ -665,11 +801,13 @@ class WakeAlertStateMachine(
                 awaitingExternalSettingsUntilElapsedMs = null,
                 preSettingsLayoutMode = null,
                 preSettingsFocusedCameraId = null,
-                alertBadges = prunedBadges
+                alertBadges = prunedBadges,
+                promotedAlertCameraIds = emptyList()
             ),
             requestedCameraId = effectiveRequestedCameraId,
             enabledCameraIds = action.enabledCameraIds,
-            defaultSplitAutoAudioCameraId = action.defaultSplitAutoAudioCameraId
+            defaultSplitAutoAudioCameraId = action.defaultSplitAutoAudioCameraId,
+            preferImmersiveOnSplit = action.preferImmersiveOnSplit
         )
         val effects = if (next.shouldStream) {
             listOf(WakeSideEffect.UpdateAudioAndStreams)
@@ -771,17 +909,28 @@ class WakeAlertStateMachine(
         nowMono: Long
     ): TransitionResult {
         val pruned = pruneBadges(prev.alertBadges, nowMono)
-        if (pruned.size == prev.alertBadges.size) {
+        val remainingPromoted = prev.promotedAlertCameraIds.filter { it in pruned }
+        if (pruned.size == prev.alertBadges.size && remainingPromoted.size == prev.promotedAlertCameraIds.size) {
             return TransitionResult(prev, prev, emptyList())
         }
-        return TransitionResult(prev, prev.copy(alertBadges = pruned), emptyList())
+        val effects = if (remainingPromoted.size != prev.promotedAlertCameraIds.size && prev.shouldStream) {
+            listOf(WakeSideEffect.UpdateAudioAndStreams)
+        } else {
+            emptyList()
+        }
+        return TransitionResult(
+            prev,
+            prev.copy(alertBadges = pruned, promotedAlertCameraIds = remainingPromoted),
+            effects
+        )
     }
 
     private fun applyManualViewingLayout(
         base: WakeAlertState,
         requestedCameraId: String?,
         enabledCameraIds: List<String>,
-        defaultSplitAutoAudioCameraId: String?
+        defaultSplitAutoAudioCameraId: String?,
+        preferImmersiveOnSplit: Boolean
     ): WakeAlertState {
         return when {
             enabledCameraIds.isEmpty() -> base.copy(
@@ -789,14 +938,16 @@ class WakeAlertStateMachine(
                 layoutMode = LayoutMode.EMPTY,
                 focusedCameraId = null,
                 activeAudioCameraId = null,
-                isMuted = false
+                isMuted = false,
+                isImmersiveGrid = false
             )
             requestedCameraId != null && requestedCameraId in enabledCameraIds -> base.copy(
                 lifecycleState = MonitorLifecycleState.MANUAL_VIEWING,
                 layoutMode = LayoutMode.FULLSCREEN,
                 focusedCameraId = requestedCameraId,
                 activeAudioCameraId = requestedCameraId,
-                isMuted = false
+                isMuted = false,
+                isImmersiveGrid = false
             )
             enabledCameraIds.size == 1 -> {
                 val sole = enabledCameraIds.first()
@@ -805,7 +956,8 @@ class WakeAlertStateMachine(
                     layoutMode = LayoutMode.FULLSCREEN,
                     focusedCameraId = sole,
                     activeAudioCameraId = sole,
-                    isMuted = false
+                    isMuted = false,
+                    isImmersiveGrid = false
                 )
             }
             else -> {
@@ -816,7 +968,8 @@ class WakeAlertStateMachine(
                     layoutMode = LayoutMode.SPLIT,
                     focusedCameraId = null,
                     activeAudioCameraId = audioCam,
-                    isMuted = false
+                    isMuted = false,
+                    isImmersiveGrid = preferImmersiveOnSplit
                 )
             }
         }

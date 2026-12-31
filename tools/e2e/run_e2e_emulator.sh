@@ -166,9 +166,9 @@ echo "  emulator: ${EMULATOR_BIN:-<external>}"
 echo "  modes:    EXTERNAL_MOCK_CAMERAS=$EXTERNAL_MOCK_CAMERAS EXTERNAL_EMULATOR=$EXTERNAL_EMULATOR MOCK_ONVIF_HOST=$MOCK_ONVIF_HOST"
 
 if [[ "$EXTERNAL_MOCK_CAMERAS" != "1" ]]; then
-  # 1. Start MediaMTX on :8554 BEFORE booting emulator (emulator's default gRPC port is 8554)
-  echo "[e2e] Starting MediaMTX..."
-  "$MEDIAMTX_BIN" "$SCRIPT_DIR/mediamtx.yml" >"$LOG_DIR/mediamtx.log" 2>&1 &
+  # 1. Start MediaMTX on :$RTSP_PORT BEFORE booting emulator (emulator's default gRPC port is 8554)
+  echo "[e2e] Starting MediaMTX on :${RTSP_PORT}..."
+  MTX_RTSPADDRESS=":${RTSP_PORT}" "$MEDIAMTX_BIN" "$SCRIPT_DIR/mediamtx.yml" >"$LOG_DIR/mediamtx.log" 2>&1 &
   MEDIAMTX_PID=$!
   wait_for_tcp_port 127.0.0.1 "$RTSP_PORT" 15
 
@@ -227,7 +227,14 @@ if [[ -n "$ADB_CONNECT_TARGET" ]]; then
   "$ADB_BIN" connect "$ADB_CONNECT_TARGET" || true
 fi
 
-EXISTING_DEVICE="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
+if [[ -n "${ANDROID_SERIAL:-}" ]]; then
+  EXISTING_DEVICE="$ANDROID_SERIAL"
+else
+  EXISTING_DEVICE="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" && $1 ~ /^emulator-/ {print $1; exit}')"
+  if [[ -z "$EXISTING_DEVICE" ]]; then
+    EXISTING_DEVICE="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
+  fi
+fi
 if [[ -z "$EXISTING_DEVICE" ]]; then
   if [[ "$EXTERNAL_EMULATOR" == "1" ]]; then
     echo "[e2e] Waiting for external emulator/device in 'adb devices'..."
@@ -323,6 +330,7 @@ echo "[e2e] Building debug APK & running R2 APK isolation check..."
 echo "[e2e] Running connectedDebugAndroidTest..."
 ANDROID_SERIAL="$ADB_SERIAL" ./gradlew connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.e2eHostRequired=true \
+  -Pandroid.testInstrumentationRunnerArguments.babycamRtspPort="$RTSP_PORT" \
   --console=plain
 
 # 7. Install debug + androidTest APKs (connectedDebugAndroidTest uninstalls APKs on completion),
@@ -342,6 +350,7 @@ adb_cmd shell settings put system screen_off_timeout 60000
 echo "[e2e] Seeding persistent E2E camera & all-day schedule..."
 adb_cmd shell am instrument -w \
   -e seedOnly true \
+  -e babycamRtspPort "$RTSP_PORT" \
   -e class com.babycam.e2e.BabyCamE2eTest#seedPersistentCameraForE2eAdb \
   com.babycam.test/androidx.test.runner.AndroidJUnitRunner | tee "$LOG_DIR/seed_instrument.log"
 grep -q "OK (1 test)" "$LOG_DIR/seed_instrument.log"

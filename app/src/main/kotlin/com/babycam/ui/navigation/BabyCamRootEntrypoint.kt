@@ -7,6 +7,7 @@ package com.babycam.ui.navigation
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +21,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -46,7 +50,10 @@ import com.babycam.ui.screens.AlertLogScreen
 import com.babycam.ui.screens.CameraListScreen
 import com.babycam.ui.screens.EmptyMonitorScreen
 import com.babycam.ui.screens.GlobalSettingsScreen
+import com.babycam.ui.screens.GridConfigurationSheet
+import com.babycam.ui.screens.ImmersiveSystemBarsEffect
 import com.babycam.ui.screens.LiveFullScreen
+import com.babycam.ui.screens.LiveImmersiveGridScreen
 import com.babycam.ui.screens.LiveSplitScreen
 import com.babycam.ui.screens.SchedulesScreen
 import com.babycam.ui.screens.SetupChecklistScreen
@@ -242,75 +249,131 @@ fun BabyCamNavHost(
                     )
                 )
                 val uiState by liveViewModel.uiState.collectAsStateWithLifecycle()
+                var showGridConfigSheet by rememberSaveable { mutableStateOf(false) }
+
+                LaunchedEffect(uiState.wakeState.lifecycleState) {
+                    if (uiState.wakeState.lifecycleState == MonitorLifecycleState.SETTINGS_GUARD ||
+                        uiState.wakeState.lifecycleState == MonitorLifecycleState.IDLE_SCREEN_OFF
+                    ) {
+                        showGridConfigSheet = false
+                    }
+                }
+
+                val isImmersiveActive = uiState.wakeState.isImmersiveGrid &&
+                    uiState.wakeState.shouldStream &&
+                    uiState.enabledCameras.isNotEmpty()
+
+                ImmersiveSystemBarsEffect(immersive = isImmersiveActive && !showGridConfigSheet)
+
+                BackHandler(enabled = isImmersiveActive && !showGridConfigSheet) {
+                    liveViewModel.exitImmersiveGrid()
+                }
 
                 val openChecklist = dropUnlessResumed { navigateToSettings(BabyCamRoute.SetupChecklist) }
                 val openAddCamera = dropUnlessResumed { navigateToSettings(BabyCamRoute.AddEditCamera(null)) }
                 val openAlertLog = dropUnlessResumed { navigateToSettings(BabyCamRoute.AlertLog) }
                 val openGlobalSettings = dropUnlessResumed { navigateToSettings(BabyCamRoute.GlobalSettings) }
 
-                when (uiState.wakeState.layoutMode) {
-                    LayoutMode.EMPTY -> {
-                        EmptyMonitorScreen(
-                            onOpenSetupChecklist = openChecklist,
-                            onAddCamera = openAddCamera,
-                            onNavigateLog = openAlertLog,
-                            onNavigateSettings = openGlobalSettings
-                        )
-                    }
-                    LayoutMode.FULLSCREEN -> {
-                        val focused = uiState.enabledCameras.firstOrNull {
-                            it.id == uiState.wakeState.focusedCameraId
-                        } ?: uiState.enabledCameras.firstOrNull()
-
-                        if (focused == null) {
+                if (isImmersiveActive) {
+                    LiveImmersiveGridScreen(
+                        uiState = uiState,
+                        showGridConfigSheet = showGridConfigSheet,
+                        onExitImmersive = liveViewModel::exitImmersiveGrid,
+                        onOpenGridConfig = { showGridConfigSheet = true },
+                        onSelectAudioCamera = liveViewModel::selectAudioCamera,
+                        onToggleMute = liveViewModel::toggleMute,
+                        onCycleQuality = liveViewModel::cycleQualityOverride,
+                        onExpandCamera = liveViewModel::selectCameraFullscreen,
+                        onDismissPromotedAlert = liveViewModel::dismissPromotedAlert,
+                        onRetryTile = liveViewModel::retryTile,
+                        onAttachSurface = liveViewModel::attachSurface,
+                        onDetachSurface = { camId -> liveViewModel.detachSurface(camId) },
+                        onDetachSurfaceHandle = { camId, tv -> liveViewModel.detachSurface(camId, tv) },
+                        renderVideoSurface = renderVideoSurface
+                    )
+                } else {
+                    when (uiState.wakeState.layoutMode) {
+                        LayoutMode.EMPTY -> {
                             EmptyMonitorScreen(
                                 onOpenSetupChecklist = openChecklist,
                                 onAddCamera = openAddCamera,
                                 onNavigateLog = openAlertLog,
                                 onNavigateSettings = openGlobalSettings
                             )
-                        } else {
-                            LiveFullScreen(
-                                uiState = uiState,
-                                camera = focused,
-                                onToggleSplitView = liveViewModel::toggleSplitView,
-                                onSelectCameraFullscreen = liveViewModel::selectCameraFullscreen,
-                                onToggleMute = liveViewModel::toggleMute,
-                                onCycleQuality = liveViewModel::cycleQualityOverride,
-                                onRetryTile = liveViewModel::retryTile,
-                                onAttachSurface = liveViewModel::attachSurface,
-                                onDetachSurface = liveViewModel::detachSurface,
-                                onCaptureSnapshot = liveViewModel::captureSnapshot,
-                                onToggleRecording = liveViewModel::toggleRecording,
-                                onJoystickMove = liveViewModel::onJoystickMove,
-                                onPtzStop = liveViewModel::onPtzStop,
-                                onNavigateLog = openAlertLog,
-                                onNavigateSettings = openGlobalSettings,
-                                onDismissMessage = liveViewModel::clearStatusMessage,
-                                renderVideoSurface = renderVideoSurface
-                            )
+                        }
+                        LayoutMode.FULLSCREEN -> {
+                            val focused = uiState.enabledCameras.firstOrNull {
+                                it.id == uiState.wakeState.focusedCameraId
+                            } ?: uiState.enabledCameras.firstOrNull()
+
+                            if (focused == null) {
+                                EmptyMonitorScreen(
+                                    onOpenSetupChecklist = openChecklist,
+                                    onAddCamera = openAddCamera,
+                                    onNavigateLog = openAlertLog,
+                                    onNavigateSettings = openGlobalSettings
+                                )
+                            } else {
+                                LiveFullScreen(
+                                    uiState = uiState,
+                                    camera = focused,
+                                    onToggleSplitView = liveViewModel::toggleSplitView,
+                                    onSelectCameraFullscreen = liveViewModel::selectCameraFullscreen,
+                                    onToggleMute = liveViewModel::toggleMute,
+                                    onCycleQuality = liveViewModel::cycleQualityOverride,
+                                    onRetryTile = liveViewModel::retryTile,
+                                    onAttachSurface = liveViewModel::attachSurface,
+                                    onDetachSurface = { camId -> liveViewModel.detachSurface(camId) },
+                                    onDetachSurfaceHandle = { camId, tv -> liveViewModel.detachSurface(camId, tv) },
+                                    onCaptureSnapshot = liveViewModel::captureSnapshot,
+                                    onToggleRecording = liveViewModel::toggleRecording,
+                                    onJoystickMove = liveViewModel::onJoystickMove,
+                                    onPtzStop = liveViewModel::onPtzStop,
+                                    onNavigateLog = openAlertLog,
+                                    onNavigateSettings = openGlobalSettings,
+                                    onDismissMessage = liveViewModel::clearStatusMessage,
+                                    onEnterImmersiveGrid = liveViewModel::enterImmersiveGrid,
+                                    renderVideoSurface = renderVideoSurface
+                                )
+                            }
+                        }
+                        LayoutMode.SPLIT -> {
+                            if (uiState.splitOrderedCameras.isEmpty()) {
+                                Box(Modifier.fillMaxSize())
+                            } else {
+                                LiveSplitScreen(
+                                    uiState = uiState,
+                                    onSelectCameraFullscreen = liveViewModel::selectCameraFullscreen,
+                                    onSelectAudioCamera = { camId -> liveViewModel.selectAudioCamera(camId) },
+                                    onToggleMute = liveViewModel::toggleMute,
+                                    onCycleQuality = liveViewModel::cycleQualityOverride,
+                                    onRetryTile = liveViewModel::retryTile,
+                                    onAttachSurface = liveViewModel::attachSurface,
+                                    onDetachSurface = { camId -> liveViewModel.detachSurface(camId) },
+                                    onDetachSurfaceHandle = { camId, tv -> liveViewModel.detachSurface(camId, tv) },
+                                    onVisibleCameraIdsChanged = liveViewModel::updateVisibleSplitCameraIds,
+                                    onNavigateLog = openAlertLog,
+                                    onNavigateSettings = openGlobalSettings,
+                                    onEnterImmersiveGrid = liveViewModel::enterImmersiveGrid,
+                                    onOpenGridConfig = { showGridConfigSheet = true },
+                                    renderVideoSurface = renderVideoSurface
+                                )
+                            }
                         }
                     }
-                    LayoutMode.SPLIT -> {
-                        if (uiState.splitOrderedCameras.isEmpty()) {
-                            Box(Modifier.fillMaxSize())
-                        } else {
-                            LiveSplitScreen(
-                                uiState = uiState,
-                                onSelectCameraFullscreen = liveViewModel::selectCameraFullscreen,
-                                onSelectAudioCamera = liveViewModel::selectAudioCamera,
-                                onToggleMute = liveViewModel::toggleMute,
-                                onCycleQuality = liveViewModel::cycleQualityOverride,
-                                onRetryTile = liveViewModel::retryTile,
-                                onAttachSurface = liveViewModel::attachSurface,
-                                onDetachSurface = liveViewModel::detachSurface,
-                                onVisibleCameraIdsChanged = liveViewModel::updateVisibleSplitCameraIds,
-                                onNavigateLog = openAlertLog,
-                                onNavigateSettings = openGlobalSettings,
-                                renderVideoSurface = renderVideoSurface
-                            )
+                }
+
+                if (showGridConfigSheet) {
+                    GridConfigurationSheet(
+                        currentConfig = uiState.fullscreenGridConfig,
+                        allCameras = uiState.allCameras,
+                        activeAudioCameraId = uiState.wakeState.activeAudioCameraId,
+                        onDismiss = { showGridConfigSheet = false },
+                        onApply = { newConfig ->
+                            liveViewModel.applyFullscreenGridConfig(newConfig)
+                            showGridConfigSheet = false
                         }
-                    }
+                    )
                 }
             }
 

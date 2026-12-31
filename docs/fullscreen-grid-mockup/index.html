@@ -1,0 +1,3442 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 Hugo Drumond Jacob
+  SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BabyCam — Fullscreen Configurable Camera Grid UX Studio</title>
+  <style>
+    :root {
+      /* BabyCam Material 3 Night-Friendly OLED Palette (from Color.kt) */
+      --bg-dark: #0D1114;
+      --surface-dark: #0D1114;
+      --surface-container: #151C21;
+      --surface-container-high: #1E272E;
+      --surface-variant: #1A2228;
+      --outline: #394650;
+      --primary: #8CCBFF;
+      --on-primary: #003353;
+      --primary-container: #004A77;
+      --on-primary-container: #CAE6FF;
+      --secondary: #7FD9B8;
+      --on-secondary: #003828;
+      --secondary-container: #00513B;
+      --tertiary: #FFC16B;
+      --on-tertiary: #452B00;
+      --on-bg: #E1E6EA;
+      --on-surface-variant: #B9C6CF;
+      --alert-red: #D9383A;
+      --status-green: #2FA86E;
+      --status-amber: #E59A24;
+      --nv-bg: #0C140F;
+      --nv-mid: #1B2B21;
+      --nv-line: #98C9A8;
+      --error-dark: #FFB4AB;
+      --error-container: #93000A;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080B0D;
+      color: var(--on-bg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 999px; }
+
+    /* Studio Layout */
+    .studio-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(13, 17, 20, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--outline);
+      padding: 10px 16px;
+    }
+
+    .studio-header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border: 1px solid rgba(140, 203, 255, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--on-bg);
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--on-surface-variant);
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .studio-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      transition: background 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover { color: var(--on-bg); background: rgba(255,255,255,0.04); }
+    .seg-btn.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .studio-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--outline);
+      background: var(--surface-container);
+      color: var(--on-bg);
+      font-size: 12px;
+      font-weight: 600;
+      transition: border-color 140ms ease, background 140ms ease;
+      white-space: nowrap;
+    }
+
+    .studio-pill-btn:hover { border-color: var(--primary); background: var(--surface-container-high); }
+    .studio-pill-btn.active {
+      background: var(--secondary-container);
+      border-color: var(--secondary);
+      color: var(--secondary);
+    }
+    .studio-pill-btn.danger {
+      background: rgba(217, 56, 58, 0.16);
+      border-color: rgba(217, 56, 58, 0.6);
+      color: #FFDAD6;
+    }
+    .studio-pill-btn.danger:hover { background: rgba(217, 56, 58, 0.28); }
+    .studio-pill-btn.amber {
+      background: rgba(229, 154, 36, 0.16);
+      border-color: rgba(229, 154, 36, 0.6);
+      color: var(--tertiary);
+    }
+
+    /* Main Workspace Grid */
+    .studio-main {
+      flex: 1;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px 16px 24px;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr) 330px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .studio-main.landscape-mode {
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+
+    .studio-main.landscape-mode .left-rail {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1200px) {
+      .studio-main, .studio-main.landscape-mode {
+        grid-template-columns: 1fr;
+      }
+      .studio-main.landscape-mode .left-rail {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel-card {
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(57, 70, 80, 0.6);
+      padding-bottom: 7px;
+      margin: 0;
+    }
+
+    .sim-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .sim-select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--outline);
+      background: var(--bg-dark);
+      color: var(--on-bg);
+      font-size: 12px;
+    }
+
+    .cam-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cam-toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--outline);
+      background: var(--bg-dark);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--on-surface-variant);
+    }
+    .cam-toggle-chip.enabled {
+      border-color: rgba(47, 168, 110, 0.65);
+      background: rgba(47, 168, 110, 0.14);
+      color: #9BF6D3;
+    }
+
+    /* Center Phone Stage */
+    .phone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .stage-caption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--on-surface-variant);
+    }
+
+    .stage-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--primary);
+    }
+
+    /* Pixel 3 Hardware Bezel wrapping exact 393x786 / 786x393 viewport */
+    .pixel3-bezel {
+      position: relative;
+      padding: 12px;
+      border-radius: 34px;
+      background: linear-gradient(145deg, #1b2227 0%, #0a0d10 100%);
+      border: 2px solid #2e3942;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+      transition: all 220ms ease;
+    }
+
+    .pixel3-viewport {
+      position: relative;
+      width: 393px;
+      height: 786px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: var(--bg-dark);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pixel3-viewport.landscape {
+      width: 786px;
+      height: 393px;
+    }
+
+    /* Android 15 System Bars */
+    .sys-status-bar {
+      height: 24px;
+      flex-shrink: 0;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      background: var(--surface-container);
+      border-bottom: 1px solid rgba(57, 70, 80, 0.45);
+      color: var(--on-bg);
+      z-index: 25;
+    }
+
+    .sys-status-bar.hidden-immersive {
+      display: none;
+    }
+
+    .sys-nav-bar {
+      height: 16px;
+      flex-shrink: 0;
+      background: var(--surface-container);
+      border-top: 1px solid rgba(57, 70, 80, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+    }
+
+    .sys-nav-bar.hidden-immersive {
+      display: none;
+    }
+
+    .sys-gesture-pill {
+      width: 92px;
+      height: 3.5px;
+      border-radius: 999px;
+      background: rgba(225, 230, 234, 0.42);
+    }
+
+    .app-content-root {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-dark);
+      overflow: hidden;
+    }
+
+    /* App TopAppBar (Screens 1 & 4) */
+    .app-topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--surface-container);
+      border-bottom: 1px solid rgba(57, 70, 80, 0.55);
+      padding: 0 6px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .app-topbar-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--on-bg);
+    }
+
+    .app-topbar-title span.truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .app-topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--on-bg);
+      transition: background 120ms ease, color 120ms ease;
+      position: relative;
+    }
+
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .icon-btn.accent {
+      background: rgba(140, 203, 255, 0.14);
+      color: var(--primary);
+    }
+    .icon-btn.accent:hover {
+      background: rgba(140, 203, 255, 0.25);
+    }
+
+    /* Screen 1: LiveSplitScreen */
+    .split-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .split-entry-banner {
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--on-surface-variant);
+    }
+
+    .split-cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .pixel3-viewport.landscape .split-cards-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .split-tile-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      border: 1.5px solid var(--outline);
+      cursor: pointer;
+    }
+    .split-tile-card.has-audio { border-color: var(--primary); border-width: 2px; }
+    .split-tile-card.alerting { border-color: var(--alert-red); border-width: 2px; }
+
+    /* Shared Canvas & HUD Pills */
+    .tile-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(10, 14, 12, 0.74);
+      color: #F3F7F4;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.2;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+
+    .hud-pill.audio-on {
+      background: rgba(47, 168, 110, 0.88);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #fff;
+    }
+    .hud-pill.primary-on {
+      background: rgba(0, 74, 119, 0.92);
+      border-color: rgba(140, 203, 255, 0.45);
+      color: var(--on-primary-container);
+    }
+    .hud-pill.alert {
+      background: rgba(217, 56, 58, 0.92);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #fff;
+      animation: alertPulse 1.3s ease-in-out infinite;
+    }
+    .hud-pill.pinned {
+      background: rgba(229, 154, 36, 0.92);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #1A1100;
+    }
+    .hud-pill.warn {
+      background: rgba(229, 154, 36, 0.88);
+      color: #1A1100;
+    }
+    .hud-pill.muted {
+      background: rgba(30, 39, 46, 0.82);
+      color: var(--on-surface-variant);
+    }
+
+    @keyframes alertPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(0.97); }
+    }
+
+    .tile-top-bar {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .tile-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .tile-top-row button, .tile-bottom-bar button {
+      pointer-events: auto;
+    }
+
+    .tile-bottom-bar {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Screen 3: Immersive Fullscreen Grid */
+    .immersive-grid-root {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    .grid-layout {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      gap: 2px;
+      background: #05080A;
+    }
+
+    /* 1-Up */
+    .grid-layout.layout-1 {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    /* 2-Up Portrait: stacked 50/50 */
+    .grid-layout.layout-2-portrait {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    /* 2-Up Landscape: side-by-side 50/50 */
+    .grid-layout.layout-2-landscape {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    /* 3-Up Portrait: 55% top primary + 45% bottom 2 columns */
+    .grid-layout.layout-3-portrait {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 55fr 45fr;
+    }
+    .grid-layout.layout-3-portrait > :first-child {
+      grid-column: 1 / 3;
+    }
+
+    /* 3-Up Landscape: 60% left primary + 40% right 2 rows */
+    .grid-layout.layout-3-landscape {
+      grid-template-columns: 60fr 40fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .grid-layout.layout-3-landscape > :first-child {
+      grid-row: 1 / 3;
+    }
+
+    /* 4-Up 2x2 */
+    .grid-layout.layout-4 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .grid-tile {
+      position: relative;
+      background: #000;
+      overflow: hidden;
+      min-width: 0;
+      min-height: 0;
+      cursor: pointer;
+    }
+
+    .grid-tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: 2px solid transparent;
+      z-index: 6;
+      transition: border-color 140ms ease;
+    }
+    .grid-tile.audio-focused::after { border-color: var(--status-green); }
+    .grid-tile.alerting::after { border-color: var(--alert-red); }
+
+    .grid-tile.empty-slot {
+      background: var(--nv-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 12px;
+      color: var(--on-surface-variant);
+      border: 1px dashed var(--outline);
+    }
+
+    .tile-status-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(8, 12, 10, 0.72);
+      z-index: 5;
+      pointer-events: none;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    .tile-status-center button {
+      pointer-events: auto;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid rgba(140, 203, 255, 0.22);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .retry-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border: 1px solid rgba(140, 203, 255, 0.45);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .retry-btn:hover { background: var(--primary); color: var(--on-primary); }
+
+    /* Immersive Overlay Scrims (Revealed state) */
+    .immersive-overlay-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      padding: 5px 8px 6px;
+      background: linear-gradient(180deg, rgba(8, 11, 14, 0.90) 0%, rgba(8, 11, 14, 0.68) 82%, rgba(8, 11, 14, 0.25) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .immersive-overlay-top.hidden-overlay,
+    .immersive-overlay-bottom.hidden-overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .immersive-overlay-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .overlay-action-btn {
+      min-height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: rgba(30, 39, 46, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--on-bg);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+    }
+    .overlay-action-btn:hover { border-color: var(--primary); background: var(--surface-container-high); }
+    .overlay-action-btn.muted-state {
+      background: rgba(217, 56, 58, 0.85);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #fff;
+    }
+
+    .autohide-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9.5px;
+      line-height: 1.1;
+      color: var(--on-surface-variant);
+    }
+
+    .autohide-track {
+      flex: 1;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .autohide-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 80ms linear;
+    }
+
+    .immersive-overlay-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      padding: 6px 8px 6px;
+      background: linear-gradient(0deg, rgba(8, 11, 14, 0.92) 0%, rgba(8, 11, 14, 0.68) 82%, rgba(8, 11, 14, 0.25) 100%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      overflow-x: visible;
+      transition: opacity 200ms ease;
+    }
+
+    .audio-strip-pill {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(30, 39, 46, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--on-bg);
+      font-size: 10.5px;
+      line-height: 1.2;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .audio-strip-pill.active {
+      background: var(--status-green);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fff;
+    }
+
+    .audio-strip-pill.mute-active {
+      background: var(--alert-red);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fff;
+    }
+
+    .tile-revealed-controls {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .grid-tile .tile-revealed-controls .hud-pill {
+      padding: 3px 6.5px;
+      font-size: 9.5px;
+    }
+
+    /* Screen 2: GridConfigurationSheet ModalBottomSheet */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(5, 8, 10, 0.68);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .config-sheet {
+      width: 100%;
+      max-height: 92%;
+      background: var(--surface-container);
+      border-top: 1px solid var(--outline);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .pixel3-viewport.landscape .config-sheet {
+      max-height: 96%;
+      border-top-left-radius: 18px;
+      border-top-right-radius: 18px;
+    }
+
+    .sheet-handle {
+      width: 34px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--outline);
+      margin: 8px auto 4px;
+      flex-shrink: 0;
+    }
+
+    .sheet-header {
+      padding: 4px 14px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(57, 70, 80, 0.5);
+      flex-shrink: 0;
+    }
+
+    .sheet-header h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pixel3-viewport.landscape .sheet-body {
+      display: grid;
+      grid-template-columns: 43% 57%;
+      gap: 10px;
+      overflow: hidden;
+      padding: 6px 12px;
+    }
+
+    .sheet-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .pixel3-viewport.landscape .sheet-col {
+      overflow-y: auto;
+      padding-right: 4px;
+      gap: 6px;
+    }
+
+    .sheet-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .preset-chip {
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--outline);
+      background: var(--surface-variant);
+      color: var(--on-surface-variant);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .preset-chip.active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Interactive Spatial Grid Slot Editor inside GridConfigurationSheet */
+    .config-grid-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .config-grid-frame {
+      width: 100%;
+      height: 220px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--outline);
+      background: #05080A;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
+    .pixel3-viewport.landscape .config-grid-frame {
+      height: 134px;
+    }
+
+    .pixel3-viewport.landscape .config-slot-cell {
+      padding: 4px 5px;
+      gap: 2px;
+    }
+
+    .pixel3-viewport.landscape .config-slot-center {
+      display: none;
+    }
+
+    .pixel3-viewport.landscape .config-grid-layout.layout-1 .config-slot-center,
+    .pixel3-viewport.landscape .config-grid-layout.layout-2-landscape .config-slot-center,
+    .pixel3-viewport.landscape .config-grid-layout.layout-3-landscape > :first-child .config-slot-center {
+      display: flex;
+    }
+
+    .pixel3-viewport.landscape .slot-quick-bar {
+      padding: 4px 7px;
+      gap: 4px;
+    }
+
+    .pixel3-viewport.landscape .e3-notice {
+      padding: 5px 7px;
+      font-size: 10px;
+    }
+
+    .pixel3-viewport.landscape .sheet-header {
+      padding: 2px 12px 6px;
+    }
+
+    .pixel3-viewport.landscape .sheet-footer {
+      padding: 6px 12px;
+    }
+
+    .config-grid-layout {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      gap: 4px;
+      background: #05080A;
+    }
+
+    .config-grid-layout.layout-1 {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    .config-grid-layout.layout-2-portrait {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .config-grid-layout.layout-2-landscape {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+    .config-grid-layout.layout-3-portrait {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 55fr 45fr;
+    }
+    .config-grid-layout.layout-3-portrait > :first-child {
+      grid-column: 1 / 3;
+    }
+    .config-grid-layout.layout-3-landscape {
+      grid-template-columns: 60fr 40fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .config-grid-layout.layout-3-landscape > :first-child {
+      grid-row: 1 / 3;
+    }
+    .config-grid-layout.layout-4 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .config-slot-cell {
+      position: relative;
+      border-radius: 8px;
+      background: linear-gradient(150deg, #111b15 0%, #09100c 100%);
+      border: 1.5px solid var(--outline);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+
+    .config-slot-cell.fit-mode::before {
+      content: "";
+      position: absolute;
+      inset: 14% 4px;
+      border-radius: 4px;
+      border: 1px dashed rgba(152, 201, 168, 0.22);
+      background: rgba(27, 43, 33, 0.26);
+      pointer-events: none;
+    }
+
+    .config-slot-cell.fill-mode::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(27, 43, 33, 0.45), rgba(12, 20, 15, 0.15));
+      pointer-events: none;
+    }
+
+    .config-slot-cell.empty {
+      background: rgba(13, 17, 20, 0.92);
+      border-style: dashed;
+      border-color: rgba(140, 203, 255, 0.3);
+    }
+
+    .config-slot-cell.selected {
+      border-color: var(--primary);
+      border-style: solid;
+      box-shadow: inset 0 0 0 1px rgba(140, 203, 255, 0.45), 0 0 0 1px rgba(140, 203, 255, 0.25);
+    }
+
+    .config-slot-cell.swap-source {
+      border-color: var(--tertiary);
+      border-style: solid;
+      box-shadow: inset 0 0 0 1px rgba(255, 193, 107, 0.65);
+    }
+
+    .config-slot-cell.swap-target:hover {
+      border-color: var(--secondary);
+      box-shadow: inset 0 0 0 1px rgba(127, 217, 184, 0.65);
+    }
+
+    .config-slot-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .slot-num-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 74, 119, 0.9);
+      border: 1px solid rgba(140, 203, 255, 0.45);
+      color: var(--on-primary-container);
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .config-slot-cell.empty .slot-num-badge {
+      background: rgba(30, 39, 46, 0.92);
+      border-color: var(--outline);
+      color: var(--on-surface-variant);
+    }
+
+    .config-slot-center {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+      min-height: 0;
+    }
+
+    .config-slot-cam-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--on-bg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .config-slot-cell.empty .config-slot-cam-name {
+      color: var(--on-surface-variant);
+      font-weight: 600;
+      font-size: 10.5px;
+    }
+
+    .config-slot-bottom {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .slot-select {
+      width: 100%;
+      padding: 3px 5px;
+      border-radius: 6px;
+      border: 1px solid rgba(57, 70, 80, 0.95);
+      background: rgba(13, 17, 20, 0.92);
+      color: var(--on-bg);
+      font-size: 10.5px;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    .slot-select:focus {
+      outline: 1px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    .slot-quick-bar {
+      background: var(--surface-container-high);
+      border: 1px solid var(--outline);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slot-quick-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--on-bg);
+    }
+
+    .slot-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .slot-cam-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--outline);
+      background: var(--bg-dark);
+      color: var(--on-bg);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .slot-cam-chip:hover:not(:disabled) {
+      border-color: var(--primary);
+    }
+    .slot-cam-chip.assigned-here {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+    .slot-cam-chip.clear-chip {
+      color: var(--on-surface-variant);
+    }
+    .slot-cam-chip .slot-tag {
+      font-size: 9px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(255, 193, 107, 0.18);
+      color: var(--tertiary);
+    }
+
+    .mini-icon-btn {
+      min-width: 22px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 6px;
+      border: 1px solid var(--outline);
+      background: rgba(13, 17, 20, 0.88);
+      color: var(--on-bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .mini-icon-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .mini-icon-btn.active-swap {
+      background: rgba(255, 193, 107, 0.2);
+      border-color: var(--tertiary);
+      color: var(--tertiary);
+    }
+
+    .e3-notice {
+      background: rgba(127, 217, 184, 0.1);
+      border: 1px solid rgba(127, 217, 184, 0.35);
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      color: var(--secondary);
+      line-height: 1.35;
+    }
+
+    .sheet-check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--surface-variant);
+      border: 1px solid var(--outline);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .sheet-footer {
+      padding: 8px 12px;
+      border-top: 1px solid rgba(57, 70, 80, 0.55);
+      background: var(--surface-container);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .sheet-validation-err {
+      width: 100%;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--error-dark);
+    }
+
+    .m3-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .m3-btn.text { color: var(--primary); }
+    .m3-btn.outlined {
+      border: 1px solid var(--outline);
+      color: var(--on-bg);
+    }
+    .m3-btn.filled {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* Screen 4: Single-Cam Expand (LiveFullScreen) */
+    .single-cam-root {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .pixel3-viewport.landscape .single-cam-root {
+      flex-direction: row;
+      overflow: hidden;
+    }
+
+    .single-video-pane {
+      position: relative;
+      background: #000;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      flex-shrink: 0;
+    }
+
+    .pixel3-viewport.landscape .single-video-pane {
+      flex: 1;
+      aspect-ratio: auto;
+      height: 100%;
+    }
+
+    .single-controls-pane {
+      flex: 1;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--bg-dark);
+      overflow-y: auto;
+    }
+
+    .pixel3-viewport.landscape .single-controls-pane {
+      width: 270px;
+      flex: none;
+      background: var(--surface-container);
+      border-left: 1px solid var(--outline);
+      padding: 8px 10px;
+      gap: 8px;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      min-width: 84px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-container-high);
+      border: 1px solid var(--outline);
+      color: var(--on-bg);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .ctrl-btn:hover { border-color: var(--primary); }
+    .ctrl-btn.recording {
+      background: rgba(217, 56, 58, 0.24);
+      border-color: var(--alert-red);
+      color: #FFDAD6;
+    }
+
+    .ptz-card {
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 5px;
+    }
+
+    .dpad-btn {
+      border-radius: 9px;
+      background: var(--surface-container-high);
+      border: 1px solid var(--outline);
+      color: var(--on-bg);
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .dpad-center {
+      border-radius: 9px;
+      background: var(--bg-dark);
+      border: 1px solid var(--outline);
+      color: var(--on-surface-variant);
+      font-size: 9.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Sleep Screen Overlay (E5/E8) */
+    .sleep-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: #030504;
+      color: #D7E0E6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 10px;
+    }
+
+    .sleep-screen.hidden { display: none; }
+
+    /* In-Phone Toast */
+    .phone-toast {
+      position: absolute;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 28px);
+      z-index: 38;
+      pointer-events: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(21, 28, 33, 0.94);
+      border: 1px solid var(--primary);
+      color: var(--on-bg);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+      transition: opacity 160ms ease;
+    }
+    .phone-toast.hidden { display: none; }
+
+    /* Right Rail WakeAlertState Inspector */
+    .inspector-kv {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 4px 8px;
+      font-size: 11.5px;
+      align-items: baseline;
+    }
+    .kv-key {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--on-surface-variant);
+    }
+    .kv-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--primary);
+      word-break: break-word;
+    }
+    .kv-val.ok { color: var(--secondary); }
+    .kv-val.warn { color: var(--tertiary); }
+    .kv-val.danger { color: #FF8A8A; }
+
+    .compliance-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+    }
+    .compliance-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--bg-dark);
+      border: 1px solid rgba(57, 70, 80, 0.6);
+    }
+    .badge-pass {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--status-green);
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Studio Header -->
+    <header class="studio-header">
+      <div class="studio-header-inner">
+        <div class="brand-group">
+          <span class="brand-badge">UX STUDIO · OFFLINE</span>
+          <div style="min-width:0;">
+            <h1 class="brand-title">BabyCam — Fullscreen Configurable Camera Grid</h1>
+            <p class="brand-sub">Pixel 3 (blueline) · Android 15 (API 35) · 100% Local LAN · Zero External CDNs</p>
+          </div>
+        </div>
+
+        <div class="studio-controls-row">
+          <!-- Orientation Toggle -->
+          <div class="segmented" role="group" aria-label="Orientation">
+            <button id="btnPortrait" class="seg-btn active" onclick="setOrientation('portrait')">Portrait (393×786)</button>
+            <button id="btnLandscape" class="seg-btn" onclick="setOrientation('landscape')">Landscape (786×393)</button>
+          </div>
+
+          <!-- Screen Selector -->
+          <div class="segmented" role="group" aria-label="Screens">
+            <button id="tabSplit" class="seg-btn" onclick="goScreen('split')">1. Split-Screen Entry</button>
+            <button id="tabConfig" class="seg-btn" onclick="goScreen('config')">2. Grid Config Sheet</button>
+            <button id="tabImmersive" class="seg-btn active" onclick="goScreen('immersive')">3. Immersive Fullscreen Grid</button>
+            <button id="tabSingle" class="seg-btn" onclick="goScreen('single')">4. Single-Cam Expand</button>
+          </div>
+
+          <!-- 1-Camera Mode Toggle -->
+          <button id="btnOneCamMode" class="studio-pill-btn" onclick="toggleOneCamMode()" title="Test 1-camera entry from LiveFullScreen">
+            1-Cam Entry Mode: OFF
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <main id="studioMain" class="studio-main">
+      <!-- Left Rail: Scenario Simulator & Camera Fleet -->
+      <aside class="left-rail" style="display:flex; flex-direction:column; gap:12px;">
+        <section class="panel-card">
+          <h2 class="panel-title">
+            <span>Scenario Simulator</span>
+            <span style="font-family:var(--font-mono); color:var(--secondary);">Live FSM</span>
+          </h2>
+
+          <label style="font-size:11px; color:var(--on-surface-variant); display:flex; flex-direction:column; gap:4px;">
+            <span>Target Camera for Simulation</span>
+            <select id="simTargetSelect" class="sim-select" onchange="state.simTargetCamId = this.value">
+              <option value="cam-3">Playroom (Unassigned · 192.168.1.52)</option>
+              <option value="cam-1">Raphael (Slot 1 · 192.168.1.50)</option>
+              <option value="cam-2">Elena (Slot 2 · 192.168.1.51)</option>
+              <option value="cam-4">Hallway (Unassigned · 192.168.1.53)</option>
+            </select>
+          </label>
+
+          <div class="sim-btn-grid">
+            <button class="studio-pill-btn danger" onclick="simulateAlert('TAPO_BABY_CRY')">
+              ● Simulate Baby Cry (30s Dwell)
+            </button>
+            <button class="studio-pill-btn amber" onclick="simulateAlert('ONVIF_MOTION')">
+              ● Simulate Motion Alert
+            </button>
+            <button class="studio-pill-btn" onclick="toggleStalledTarget()">
+              ⚠ Toggle Stalled/Offline Tile
+            </button>
+            <button class="studio-pill-btn" onclick="toggleOverlayReveal()">
+              👁 Toggle Overlay Revealed/Hidden
+            </button>
+            <button class="studio-pill-btn" onclick="simulateScreenSleep()">
+              🌙 Simulate Screen Sleep (E5/E8)
+            </button>
+            <button class="studio-pill-btn" onclick="resetDemo()">
+              ↺ Reset Demo
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="panel-title">
+            <span>Camera Fleet (E3 Enabled)</span>
+            <span style="font-size:10px; color:var(--on-surface-variant);">LAN Only</span>
+          </h2>
+          <p style="margin:0; font-size:11px; color:var(--on-surface-variant); line-height:1.35;">
+            Toggle cameras Enabled/Disabled. Unassigned enabled cameras remain armed in the background; disabled cameras appear greyed-out in Grid Config.
+          </p>
+          <div id="fleetChips" class="cam-chip-row"></div>
+        </section>
+      </aside>
+
+      <!-- Center: Pixel 3 Interactive Simulator -->
+      <section class="phone-stage">
+        <div class="stage-caption">
+          <span class="stage-badge" id="viewportBadge">393×786 px · Portrait</span>
+          <span id="stageHint">Tap any video tile in Immersive Grid to toggle overlay · Press Esc to exit</span>
+        </div>
+
+        <div class="pixel3-bezel">
+          <div id="pixel3Viewport" class="pixel3-viewport">
+            <!-- Android 15 System Status Bar -->
+            <div id="sysStatusBar" class="sys-status-bar">
+              <span style="font-family:var(--font-mono); font-weight:600;">21:42</span>
+              <div style="display:flex; align-items:center; gap:8px; color:var(--on-surface-variant);">
+                <span title="Tapo Notification Listener Read-Only (E4)" style="padding:1px 5px; border-radius:4px; background:var(--bg-dark); border:1px solid var(--outline); font-size:9.5px;">Tapo Armed</span>
+                <span>Wi-Fi</span>
+                <span style="color:var(--status-green); font-weight:700;">⚡ 80%</span>
+              </div>
+            </div>
+
+            <!-- App Root -->
+            <div id="appRoot" class="app-content-root"></div>
+
+            <!-- Android 15 Gesture Nav Bar -->
+            <div id="sysNavBar" class="sys-nav-bar">
+              <div class="sys-gesture-pill"></div>
+            </div>
+
+            <!-- Screen Sleep Simulation (E5/E8) -->
+            <div id="sleepOverlay" class="sleep-screen hidden">
+              <div style="font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; color:var(--on-surface-variant);">IDLE_SCREEN_OFF · E5 / E8</div>
+              <div style="font-size:17px; font-weight:700; color:#fff;">Display Off (OS Screen Timeout)</div>
+              <p style="margin:0; font-size:11.5px; color:var(--on-surface-variant); max-width:290px; line-height:1.45;">
+                Android turned off the Pixel 3 OLED screen. All RTSP decoders are released and AudioFlinger has <strong style="color:var(--secondary);">0 active tracks</strong>. Tapo &amp; ONVIF listeners remain armed.
+              </p>
+              <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:6px;">
+                <button class="m3-btn filled" onclick="wakeFromSleep('cam-1', 'TAPO_BABY_CRY')">Wake: Cry (Raphael)</button>
+                <button class="m3-btn filled" onclick="wakeFromSleep('cam-3', 'TAPO_BABY_CRY')">Wake: Cry (Playroom)</button>
+                <button class="m3-btn outlined" onclick="wakeManual()">Tap to Wake (Manual)</button>
+              </div>
+            </div>
+
+            <!-- In-Phone Toast -->
+            <div id="phoneToast" class="phone-toast hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Rail: Live WakeAlertState Inspector & E1-E9 Matrix -->
+      <aside style="display:flex; flex-direction:column; gap:12px;">
+        <section class="panel-card">
+          <h2 class="panel-title">
+            <span>WakeAlertState Inspector</span>
+            <span id="inspectorLiveDot" style="color:var(--status-green); font-family:var(--font-mono); font-size:10px;">● LIVE</span>
+          </h2>
+          <div id="stateInspector" class="inspector-kv"></div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="panel-title">
+            <span>Hard Exclusions (E1–E9 &amp; R2)</span>
+            <span class="badge-pass">COMPLIANT</span>
+          </h2>
+          <div id="complianceMatrix" class="compliance-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Domain Catalog & Initial State (Tapo C200 Pixel 3 Defaults)
+    // =========================================================================
+    const CAMERAS_CATALOG = [
+      { id: 'cam-1', name: 'Raphael', ip: '192.168.1.50', port: 2020, roomType: 'crib', ptz: true },
+      { id: 'cam-2', name: 'Elena', ip: '192.168.1.51', port: 2020, roomType: 'toddler', ptz: true },
+      { id: 'cam-3', name: 'Playroom', ip: '192.168.1.52', port: 2020, roomType: 'playroom', ptz: true },
+      { id: 'cam-4', name: 'Hallway', ip: '192.168.1.53', port: 2020, roomType: 'hallway', ptz: false }
+    ];
+
+    const PRESETS = [
+      { id: 'AUTO', label: 'Auto' },
+      { id: 'SINGLE_1X1', label: '1-Up (1×1)' },
+      { id: 'SPLIT_2', label: '2-Up (Split)' },
+      { id: 'GRID_3_FOCUS', label: '3-Up (1+2 Focus)' },
+      { id: 'GRID_2X2', label: '4-Up (2×2)' }
+    ];
+
+    function createInitialState() {
+      return {
+        orientation: 'portrait', // 'portrait' | 'landscape'
+        screen: 'immersive', // 'split' | 'config' | 'immersive' | 'single'
+        prevScreenBeforeConfig: 'immersive',
+        oneCamMode: false,
+        savedEnabledBeforeOneCam: null,
+        enabledMap: { 'cam-1': true, 'cam-2': true, 'cam-3': true, 'cam-4': true },
+
+        // Persisted FullscreenGridConfig
+        gridConfig: {
+          preset: 'SPLIT_2', // Start with Raphael + Elena 2-up so Playroom demonstrates unassigned Safety Promotion immediately
+          slots: ['cam-1', 'cam-2', null, null],
+          tileScaleMode: 'FIT_LETTERBOX', // 'FIT_LETTERBOX' | 'FILL_CROP'
+          preferImmersiveOnSplit: false
+        },
+
+        // Working draft while GridConfigurationSheet is open
+        draftConfig: null,
+        draftSelectedSlotIdx: 0,
+        draftSwapSourceIdx: null,
+        draftAutoSlotCount: null,
+
+        // WakeAlertState
+        lifecycleState: 'MANUAL_VIEWING', // IDLE_SCREEN_OFF | ALERT_FULLSCREEN | ALERT_SPLIT_MULTI | MANUAL_VIEWING | SETTINGS_GUARD
+        layoutMode: 'SPLIT', // EMPTY | FULLSCREEN | SPLIT
+        isImmersiveGrid: true,
+        activeAudioCameraId: 'cam-1',
+        isMuted: false,
+        cryPriorityCameraId: null,
+        cryPriorityUntilMs: 0,
+        promotedAlertCameraIds: [],
+        alertBadges: {}, // { [camId]: { triggerType, expiresAtMs } }
+        qualityOverrides: {}, // { [camId]: 'AUTO' | 'HD_MAIN' | 'SD_SUB' }
+        streamStatus: { 'cam-1': 'PLAYING', 'cam-2': 'PLAYING', 'cam-3': 'PLAYING', 'cam-4': 'PLAYING' },
+        recordingCameraIds: [],
+        recordingElapsed: {},
+        singleCameraId: 'cam-1',
+        ptzExpanded: true,
+        ptzOffset: { x: 0, y: 0 },
+        ptzStatusText: 'Ready · ContinuousMove Pan/Tilt + Stop only (E2)',
+
+        // Overlay Auto-Hide (3s initial, 4s interaction timer)
+        overlayVisible: true,
+        overlayRemainingMs: 3000,
+        overlayTotalMs: 3000,
+        lastInteractionStr: 'Initial entry · ON_AFTER_RELEASE',
+
+        // Simulator helpers
+        simTargetCamId: 'cam-3',
+        sleeping: false
+      };
+    }
+
+    let state = createInitialState();
+    let toastTimer = null;
+
+    // =========================================================================
+    // Pure Grid & State Resolution Helpers (mirrors FullscreenGridResolver)
+    // =========================================================================
+    function getEnabledCameras() {
+      return CAMERAS_CATALOG.filter(c => state.enabledMap[c.id]);
+    }
+
+    function getCamera(id) {
+      return CAMERAS_CATALOG.find(c => c.id === id) || null;
+    }
+
+    function getSlotCountForPreset(preset, activeCamCount) {
+      if (preset === 'SINGLE_1X1') return 1;
+      if (preset === 'SPLIT_2') return 2;
+      if (preset === 'GRID_3_FOCUS') return 3;
+      if (preset === 'GRID_2X2') return 4;
+      // AUTO
+      return Math.max(1, Math.min(4, activeCamCount || 1));
+    }
+
+    function resolveEffectiveGrid() {
+      const enabled = getEnabledCameras();
+      const enabledSet = new Set(enabled.map(c => c.id));
+
+      if (enabled.length === 0) {
+        return { preset: 'SINGLE_1X1', slots: [null], activeCameraIds: [], topology: 1 };
+      }
+
+      if (enabled.length === 1) {
+        return {
+          preset: 'SINGLE_1X1',
+          slots: [enabled[0].id],
+          activeCameraIds: [enabled[0].id],
+          topology: 1
+        };
+      }
+
+      const cfg = state.gridConfig;
+      // Base assigned slots (deduped, enabled only)
+      let baseSlots;
+      if (cfg.slots.every(s => s === null) || cfg.preset === 'AUTO' && cfg.slots.every(s => !s || !enabledSet.has(s))) {
+        baseSlots = enabled.slice(0, 4).map(c => c.id);
+        while (baseSlots.length < 4) baseSlots.push(null);
+      } else {
+        const seen = new Set();
+        baseSlots = cfg.slots.map(id => {
+          if (id && enabledSet.has(id) && !seen.has(id)) {
+            seen.add(id);
+            return id;
+          }
+          return null;
+        });
+      }
+
+      // Non-empty fallback guard
+      if (baseSlots.every(s => s === null)) {
+        baseSlots = enabled.slice(0, 4).map(c => c.id);
+        while (baseSlots.length < 4) baseSlots.push(null);
+      }
+
+      const assignedCount = baseSlots.filter(Boolean).length;
+      let targetCount = getSlotCountForPreset(cfg.preset, assignedCount);
+
+      // Slice slots to targetCount, keeping configured structure
+      let displayed = baseSlots.slice(0, targetCount);
+      // If user assigned a camera in slot 3/4 while choosing SPLIT_2, show assigned non-nulls first if needed,
+      // OR keep explicit slot index order (0..targetCount-1) and append fallback if slice was all empty.
+      if (displayed.every(s => s === null)) {
+        const nonNulls = baseSlots.filter(Boolean);
+        displayed = nonNulls.slice(0, targetCount);
+        while (displayed.length < targetCount) displayed.push(null);
+      }
+
+      // Apply transient Safety Promotion (E3) without mutating persisted gridConfig
+      const activeSet = new Set(displayed.filter(Boolean));
+      const promoted = state.promotedAlertCameraIds.filter(id => enabledSet.has(id) && !activeSet.has(id));
+      for (const pId of promoted) {
+        const emptyIdx = displayed.indexOf(null);
+        if (emptyIdx !== -1) {
+          displayed[emptyIdx] = pId;
+          activeSet.add(pId);
+        } else if (displayed.length < 4) {
+          displayed.push(pId);
+          activeSet.add(pId);
+        } else {
+          // 4 occupied slots: substitute lowest-priority evictable slot (3 -> 0)
+          let evictIdx = -1;
+          for (let i = 3; i >= 0; i--) {
+            const cand = displayed[i];
+            if (!cand) continue;
+            const isRecording = state.recordingCameraIds.includes(cand);
+            const hasAlert = !!state.alertBadges[cand];
+            const isAudio = state.activeAudioCameraId === cand && !state.isMuted;
+            if (!isRecording && !hasAlert && !isAudio) {
+              evictIdx = i;
+              break;
+            }
+          }
+          if (evictIdx === -1) {
+            for (let i = 3; i >= 0; i--) {
+              if (!state.recordingCameraIds.includes(displayed[i])) {
+                evictIdx = i;
+                break;
+              }
+            }
+          }
+          if (evictIdx !== -1) {
+            activeSet.delete(displayed[evictIdx]);
+            displayed[evictIdx] = pId;
+            activeSet.add(pId);
+          }
+        }
+      }
+
+      const topology = displayed.length; // 1..4
+      return {
+        preset: cfg.preset,
+        slots: displayed,
+        activeCameraIds: displayed.filter(Boolean),
+        topology
+      };
+    }
+
+    function getActiveRtspStreamIds() {
+      if (state.sleeping) return [];
+      const enabled = getEnabledCameras();
+      if (enabled.length === 0) return [];
+      if (state.screen === 'single') {
+        return [state.singleCameraId];
+      }
+      if (state.screen === 'immersive' || (state.screen === 'config' && state.prevScreenBeforeConfig === 'immersive')) {
+        return resolveEffectiveGrid().activeCameraIds;
+      }
+      // Standard Split-Screen / 1-Cam Entry
+      return enabled.map(c => c.id);
+    }
+
+    function getActiveAudioTracksCount() {
+      if (state.sleeping || state.isMuted || !state.activeAudioCameraId) return 0;
+      const streams = getActiveRtspStreamIds();
+      return streams.includes(state.activeAudioCameraId) ? 1 : 0;
+    }
+
+    function ensureValidAudioTarget() {
+      const streams = getActiveRtspStreamIds();
+      if (streams.length === 0) return;
+      if (!state.activeAudioCameraId || !streams.includes(state.activeAudioCameraId)) {
+        state.activeAudioCameraId = streams[0];
+      }
+    }
+
+    function getResolvedQuality(camId, visibleCount) {
+      if (state.recordingCameraIds.includes(camId)) {
+        const ov = state.qualityOverrides[camId];
+        return ov === 'SD_SUB' ? 'SD*' : 'HD';
+      }
+      const ov = state.qualityOverrides[camId] || 'AUTO';
+      if (ov === 'HD_MAIN') return 'HD*';
+      if (ov === 'SD_SUB') return 'SD*';
+      return visibleCount <= 1 ? 'HD' : 'SD';
+    }
+
+    // =========================================================================
+    // User & Simulator Actions
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById('phoneToast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function pokeOsTimeout(reason) {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      state.lastInteractionStr = `${reason} (${ts}) · ON_AFTER_RELEASE`;
+    }
+
+    function setOrientation(orient) {
+      state.orientation = orient;
+      pokeOsTimeout('Config rotation');
+      render();
+    }
+
+    function goScreen(target) {
+      if (state.sleeping) {
+        state.sleeping = false;
+      }
+      if (target === 'config') {
+        if (state.screen !== 'config') {
+          state.prevScreenBeforeConfig = state.screen === 'single' ? 'immersive' : state.screen;
+        }
+        state.draftConfig = JSON.parse(JSON.stringify(state.gridConfig));
+        // Normalize draft slots to length 4
+        while (state.draftConfig.slots.length < 4) state.draftConfig.slots.push(null);
+        state.draftSelectedSlotIdx = 0;
+        state.draftSwapSourceIdx = null;
+        state.draftAutoSlotCount = null;
+        state.screen = 'config';
+      } else if (target === 'immersive') {
+        state.screen = 'immersive';
+        state.isImmersiveGrid = true;
+        state.layoutMode = getEnabledCameras().length <= 1 ? 'FULLSCREEN' : 'SPLIT';
+        state.overlayVisible = true;
+        state.overlayRemainingMs = 3000;
+        state.overlayTotalMs = 3000;
+      } else if (target === 'split') {
+        state.screen = 'split';
+        state.isImmersiveGrid = false;
+        state.layoutMode = getEnabledCameras().length <= 1 ? 'FULLSCREEN' : 'SPLIT';
+      } else if (target === 'single') {
+        const active = getActiveRtspStreamIds();
+        if (!active.includes(state.singleCameraId)) {
+          state.singleCameraId = active[0] || 'cam-1';
+        }
+        state.screen = 'single';
+        state.isImmersiveGrid = false;
+        state.layoutMode = 'FULLSCREEN';
+      }
+      ensureValidAudioTarget();
+      pokeOsTimeout('Screen transition');
+      render();
+    }
+
+    function toggleOneCamMode() {
+      state.oneCamMode = !state.oneCamMode;
+      if (state.oneCamMode) {
+        state.savedEnabledBeforeOneCam = { ...state.enabledMap };
+        state.enabledMap = { 'cam-1': true, 'cam-2': false, 'cam-3': false, 'cam-4': false };
+        state.promotedAlertCameraIds = [];
+        state.activeAudioCameraId = 'cam-1';
+        state.singleCameraId = 'cam-1';
+        state.layoutMode = 'FULLSCREEN';
+        if (state.screen === 'split') {
+          showToast('1-Cam Mode: LiveFullScreen entry active');
+        }
+      } else if (state.savedEnabledBeforeOneCam) {
+        state.enabledMap = { ...state.savedEnabledBeforeOneCam };
+        state.layoutMode = getEnabledCameras().length > 1 ? 'SPLIT' : 'FULLSCREEN';
+      }
+      ensureValidAudioTarget();
+      render();
+    }
+
+    function toggleCameraEnabled(camId) {
+      const enabledCount = getEnabledCameras().length;
+      if (state.enabledMap[camId] && enabledCount <= 1) {
+        showToast('Keep at least 1 camera enabled for monitor demo');
+        return;
+      }
+      state.enabledMap[camId] = !state.enabledMap[camId];
+      if (!state.enabledMap[camId]) {
+        state.promotedAlertCameraIds = state.promotedAlertCameraIds.filter(id => id !== camId);
+        delete state.alertBadges[camId];
+      }
+      state.oneCamMode = getEnabledCameras().length === 1;
+      state.layoutMode = getEnabledCameras().length <= 1 ? 'FULLSCREEN' : 'SPLIT';
+      ensureValidAudioTarget();
+      render();
+    }
+
+    function toggleMuteAll() {
+      state.isMuted = !state.isMuted;
+      resetOverlayAutoHide();
+      pokeOsTimeout(state.isMuted ? 'Mute All' : 'Unmute');
+      render();
+    }
+
+    function selectAudioCamera(camId, unmuteIfMuted = true) {
+      state.activeAudioCameraId = camId;
+      if (unmuteIfMuted) {
+        state.isMuted = false;
+      }
+      // Manual tap overrides 30s cry dwell immediately (SPEC §4.1)
+      state.cryPriorityCameraId = null;
+      state.cryPriorityUntilMs = 0;
+      resetOverlayAutoHide();
+      pokeOsTimeout('Select audio focus');
+      render();
+    }
+
+    function cycleQuality(camId) {
+      if (state.recordingCameraIds.includes(camId)) {
+        showToast('Quality locked while MP4 recording is active');
+        return;
+      }
+      const order = ['AUTO', 'HD_MAIN', 'SD_SUB'];
+      const cur = state.qualityOverrides[camId] || 'AUTO';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      state.qualityOverrides[camId] = next;
+      if (next === 'HD_MAIN') {
+        const hdCount = getActiveRtspStreamIds().filter(id => (state.qualityOverrides[id] || 'AUTO') === 'HD_MAIN').length;
+        if (hdCount > 2) {
+          showToast('Warning: >2 HD streams may exceed Tapo session bandwidth');
+        }
+      }
+      resetOverlayAutoHide();
+      pokeOsTimeout('Cycle quality');
+      render();
+    }
+
+    function expandToSingle(camId) {
+      state.singleCameraId = camId;
+      state.activeAudioCameraId = camId;
+      state.ptzOffset = { x: 0, y: 0 };
+      goScreen('single');
+    }
+
+    function retryTile(camId) {
+      state.streamStatus[camId] = 'CONNECTING';
+      resetOverlayAutoHide();
+      pokeOsTimeout('Retry stalled tile');
+      render();
+      setTimeout(() => {
+        if (state.streamStatus[camId] === 'CONNECTING') {
+          state.streamStatus[camId] = 'PLAYING';
+          render();
+        }
+      }, 900);
+    }
+
+    function dismissPromotedAlert(camId) {
+      state.promotedAlertCameraIds = state.promotedAlertCameraIds.filter(id => id !== camId);
+      delete state.alertBadges[camId];
+      if (state.cryPriorityCameraId === camId) {
+        state.cryPriorityCameraId = null;
+        state.cryPriorityUntilMs = 0;
+      }
+      ensureValidAudioTarget();
+      resetOverlayAutoHide();
+      render();
+    }
+
+    // Overlay visibility & 4s auto-hide
+    function resetOverlayAutoHide() {
+      if (state.screen === 'immersive' && state.overlayVisible) {
+        state.overlayRemainingMs = 4000;
+        state.overlayTotalMs = 4000;
+      }
+    }
+
+    function toggleOverlayReveal() {
+      if (state.screen !== 'immersive') {
+        goScreen('immersive');
+      }
+      state.overlayVisible = !state.overlayVisible;
+      if (state.overlayVisible) {
+        state.overlayRemainingMs = 4000;
+        state.overlayTotalMs = 4000;
+      } else {
+        state.overlayRemainingMs = 0;
+      }
+      pokeOsTimeout('Tap video surface');
+      render();
+    }
+
+    // Grid Configuration Sheet actions
+    function getDraftVisibleSlotCount(draft) {
+      if (draft.preset === 'SINGLE_1X1') return 1;
+      if (draft.preset === 'SPLIT_2') return 2;
+      if (draft.preset === 'GRID_3_FOCUS') return 3;
+      if (draft.preset === 'GRID_2X2') return 4;
+      // AUTO: display at least the highest occupied slot index + 1 (or manual +Add Slot count), clamped 1..4
+      let highestOccupied = 0;
+      draft.slots.forEach((id, i) => {
+        if (id && state.enabledMap[id]) highestOccupied = i + 1;
+      });
+      const base = Math.max(1, highestOccupied);
+      return Math.max(base, Math.min(4, state.draftAutoSlotCount || base));
+    }
+
+    function draftSetPreset(preset) {
+      state.draftConfig.preset = preset;
+      state.draftSwapSourceIdx = null;
+      if (preset !== 'AUTO') {
+        state.draftAutoSlotCount = null;
+      }
+      const visibleCount = getDraftVisibleSlotCount(state.draftConfig);
+      if (state.draftSelectedSlotIdx >= visibleCount) {
+        state.draftSelectedSlotIdx = Math.max(0, visibleCount - 1);
+      }
+      render();
+    }
+
+    function draftAddAutoSlot() {
+      const current = getDraftVisibleSlotCount(state.draftConfig);
+      if (current < 4) {
+        state.draftAutoSlotCount = current + 1;
+        state.draftSelectedSlotIdx = current;
+        state.draftSwapSourceIdx = null;
+        render();
+      }
+    }
+
+    function draftSelectSlotCell(slotIdx) {
+      if (state.draftSwapSourceIdx !== null) {
+        const src = state.draftSwapSourceIdx;
+        state.draftSwapSourceIdx = null;
+        if (src !== slotIdx) {
+          const slots = state.draftConfig.slots;
+          const tmp = slots[src];
+          slots[src] = slots[slotIdx];
+          slots[slotIdx] = tmp;
+          state.draftSelectedSlotIdx = slotIdx;
+          showToast(`Swapped Slot ${src + 1} ↔ Slot ${slotIdx + 1}`);
+          render();
+          return;
+        }
+      }
+      state.draftSelectedSlotIdx = slotIdx;
+      render();
+    }
+
+    function draftToggleSwapSource(slotIdx) {
+      if (state.draftSwapSourceIdx === slotIdx) {
+        state.draftSwapSourceIdx = null;
+      } else {
+        state.draftSwapSourceIdx = slotIdx;
+        state.draftSelectedSlotIdx = slotIdx;
+        showToast(`Tap another slot to swap with Slot ${slotIdx + 1}`);
+      }
+      render();
+    }
+
+    function draftSetScaleMode(mode) {
+      state.draftConfig.tileScaleMode = mode;
+      render();
+    }
+
+    function draftTogglePreferImmersive() {
+      state.draftConfig.preferImmersiveOnSplit = !state.draftConfig.preferImmersiveOnSplit;
+      render();
+    }
+
+    function draftAssignSlot(slotIdx, newCamId) {
+      const val = newCamId === '' ? null : newCamId;
+      const slots = state.draftConfig.slots;
+      const oldVal = slots[slotIdx];
+      if (val !== null) {
+        const existingIdx = slots.indexOf(val);
+        if (existingIdx !== -1 && existingIdx !== slotIdx) {
+          // Atomic swap preserving unique non-null camera IDs
+          slots[existingIdx] = oldVal;
+          showToast(`Swapped Slot ${slotIdx + 1} ↔ Slot ${existingIdx + 1}`);
+        }
+      }
+      slots[slotIdx] = val;
+      state.draftSelectedSlotIdx = slotIdx;
+      state.draftSwapSourceIdx = null;
+      render();
+    }
+
+    function draftMoveSlot(slotIdx, dir) {
+      const visibleCount = getDraftVisibleSlotCount(state.draftConfig);
+      const target = slotIdx + dir;
+      if (target < 0 || target >= visibleCount) return;
+      const slots = state.draftConfig.slots;
+      const tmp = slots[slotIdx];
+      slots[slotIdx] = slots[target];
+      slots[target] = tmp;
+      state.draftSelectedSlotIdx = target;
+      state.draftSwapSourceIdx = null;
+      showToast(`Swapped Slot ${slotIdx + 1} ↔ Slot ${target + 1}`);
+      render();
+    }
+
+    function draftResetToAuto() {
+      const enabled = getEnabledCameras().slice(0, 4).map(c => c.id);
+      while (enabled.length < 4) enabled.push(null);
+      state.draftConfig = {
+        preset: 'AUTO',
+        slots: enabled,
+        tileScaleMode: 'FIT_LETTERBOX',
+        preferImmersiveOnSplit: false
+      };
+      state.draftSelectedSlotIdx = 0;
+      state.draftSwapSourceIdx = null;
+      state.draftAutoSlotCount = null;
+      showToast('Draft reset to Auto');
+      render();
+    }
+
+    function draftCancel() {
+      state.draftConfig = null;
+      state.draftSwapSourceIdx = null;
+      state.draftAutoSlotCount = null;
+      const backTo = state.prevScreenBeforeConfig || 'immersive';
+      goScreen(backTo);
+    }
+
+    function draftApply() {
+      const visibleCount = getDraftVisibleSlotCount(state.draftConfig);
+      const visibleAssigned = state.draftConfig.slots
+        .slice(0, visibleCount)
+        .filter(id => id && state.enabledMap[id]);
+      if (visibleAssigned.length === 0) return;
+      state.gridConfig = JSON.parse(JSON.stringify(state.draftConfig));
+      state.draftConfig = null;
+      state.draftSwapSourceIdx = null;
+      state.draftAutoSlotCount = null;
+      // Clear any promoted camera that is now permanently assigned in visible slots
+      const assignedSet = new Set(visibleAssigned);
+      state.promotedAlertCameraIds = state.promotedAlertCameraIds.filter(id => !assignedSet.has(id));
+      const targetScreen = state.prevScreenBeforeConfig === 'split' && !state.gridConfig.preferImmersiveOnSplit
+        ? 'split'
+        : 'immersive';
+      goScreen(targetScreen);
+      ensureValidAudioTarget();
+      showToast(`Applied ${PRESETS.find(p => p.id === state.gridConfig.preset).label} layout`);
+    }
+
+    // Simulator Scenario Actions
+    function simulateAlert(triggerType) {
+      const camId = state.simTargetCamId;
+      const cam = getCamera(camId);
+      if (!cam) return;
+      if (!state.enabledMap[camId]) {
+        state.enabledMap[camId] = true;
+        state.oneCamMode = false;
+      }
+      state.sleeping = false;
+      state.alertBadges[camId] = {
+        triggerType,
+        expiresAtMs: Date.now() + 300000
+      };
+
+      if (triggerType === 'TAPO_BABY_CRY') {
+        state.activeAudioCameraId = camId;
+        state.isMuted = false;
+        state.cryPriorityCameraId = camId;
+        state.cryPriorityUntilMs = Date.now() + 30000;
+      }
+
+      if (state.screen === 'immersive' || state.screen === 'config') {
+        const currentEffective = resolveEffectiveGrid().activeCameraIds;
+        if (!currentEffective.includes(camId) && !state.promotedAlertCameraIds.includes(camId)) {
+          state.promotedAlertCameraIds.push(camId);
+          showToast(`Safety Promotion: ${cam.name} pinned to grid (saved config unchanged)`);
+        } else {
+          showToast(`${triggerType === 'TAPO_BABY_CRY' ? 'Baby Cry' : 'Motion'} on ${cam.name}`);
+        }
+        if (state.screen === 'immersive') {
+          state.overlayVisible = true;
+          state.overlayRemainingMs = 4000;
+          state.overlayTotalMs = 4000;
+        }
+      } else {
+        showToast(`${triggerType === 'TAPO_BABY_CRY' ? 'Baby Cry' : 'Motion'} alert on ${cam.name}`);
+      }
+
+      state.lifecycleState = getEnabledCameras().length > 1 ? 'ALERT_SPLIT_MULTI' : 'ALERT_FULLSCREEN';
+      pokeOsTimeout(`Alert (${cam.name})`);
+      render();
+    }
+
+    function toggleStalledTarget() {
+      const camId = state.simTargetCamId;
+      const cur = state.streamStatus[camId] || 'PLAYING';
+      const next = cur === 'PLAYING' ? 'STALLED' : cur === 'STALLED' ? 'CONNECTING' : 'PLAYING';
+      state.streamStatus[camId] = next;
+      const cam = getCamera(camId);
+      showToast(`${cam ? cam.name : camId} stream → ${next}`);
+      render();
+    }
+
+    function simulateScreenSleep() {
+      state.sleeping = true;
+      state.lifecycleState = 'IDLE_SCREEN_OFF';
+      state.isImmersiveGrid = false;
+      state.promotedAlertCameraIds = [];
+      state.recordingCameraIds = [];
+      render();
+    }
+
+    function wakeFromSleep(camId, triggerType) {
+      state.sleeping = false;
+      state.simTargetCamId = camId;
+      if (!state.enabledMap[camId]) {
+        state.enabledMap[camId] = true;
+      }
+      const enabledCount = getEnabledCameras().length;
+      state.alertBadges[camId] = { triggerType, expiresAtMs: Date.now() + 300000 };
+      state.activeAudioCameraId = camId;
+      state.isMuted = false;
+      state.cryPriorityCameraId = camId;
+      state.cryPriorityUntilMs = Date.now() + 30000;
+
+      if (enabledCount <= 1) {
+        state.lifecycleState = 'ALERT_FULLSCREEN';
+        state.layoutMode = 'FULLSCREEN';
+        state.singleCameraId = camId;
+        state.screen = 'single';
+        state.isImmersiveGrid = false;
+      } else {
+        state.lifecycleState = 'ALERT_SPLIT_MULTI';
+        state.layoutMode = 'SPLIT';
+        if (state.gridConfig.preferImmersiveOnSplit) {
+          goScreen('immersive');
+          const eff = resolveEffectiveGrid().activeCameraIds;
+          if (!eff.includes(camId)) state.promotedAlertCameraIds.push(camId);
+        } else {
+          state.screen = 'split';
+          state.isImmersiveGrid = false;
+        }
+      }
+      pokeOsTimeout('FullScreenIntent Wake');
+      render();
+    }
+
+    function wakeManual() {
+      state.sleeping = false;
+      state.lifecycleState = 'MANUAL_VIEWING';
+      goScreen(state.gridConfig.preferImmersiveOnSplit ? 'immersive' : 'split');
+    }
+
+    function resetDemo() {
+      state = createInitialState();
+      render();
+      showToast('Demo reset to Pixel 3 defaults');
+    }
+
+    // Single-Cam Expand PTZ & Capture (E2 Pan/Tilt Only)
+    function ptzNudge(dx, dy) {
+      state.ptzOffset.x = Math.max(-28, Math.min(28, state.ptzOffset.x + dx * 7));
+      state.ptzOffset.y = Math.max(-20, Math.min(20, state.ptzOffset.y + dy * 5));
+      const dir = dx < 0 ? 'Pan Left' : dx > 0 ? 'Pan Right' : dy < 0 ? 'Tilt Up' : 'Tilt Down';
+      state.ptzStatusText = `ContinuousMove(${dx}, ${dy}) → Stop() [${dir}] · E2`;
+      pokeOsTimeout('PTZ pan/tilt');
+      render();
+    }
+
+    function ptzStop() {
+      state.ptzOffset = { x: 0, y: 0 };
+      state.ptzStatusText = 'ONVIF PTZ Stop() · Centered (No Presets/Tours · E2)';
+      render();
+    }
+
+    function takeSnapshot(camId) {
+      const cam = getCamera(camId);
+      showToast(`Saved Snapshot_${cam.name}_2142.jpg locally`);
+    }
+
+    function toggleRecording(camId) {
+      const idx = state.recordingCameraIds.indexOf(camId);
+      if (idx === -1) {
+        state.recordingCameraIds.push(camId);
+        state.recordingElapsed[camId] = 0;
+        showToast(`Recording MP4 (${getCamera(camId).name}) · Tier locked`);
+      } else {
+        state.recordingCameraIds.splice(idx, 1);
+        showToast(`Saved Video_${getCamera(camId).name}.mp4 locally`);
+      }
+      render();
+    }
+
+    // =========================================================================
+    // HTML Renderers
+    // =========================================================================
+    function svgIcon(name, size = 18) {
+      const common = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+      switch (name) {
+        case 'volumeOn': return `<svg ${common}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+        case 'volumeOff': return `<svg ${common}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+        case 'tune': return `<svg ${common}><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`;
+        case 'fullscreen': return `<svg ${common}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+        case 'exitFullscreen': return `<svg ${common}><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+        case 'history': return `<svg ${common}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`;
+        case 'settings': return `<svg ${common}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+        case 'grid': return `<svg ${common}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>`;
+        case 'camera': return `<svg ${common}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+        case 'refresh': return `<svg ${common}><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+        default: return '';
+      }
+    }
+
+    function renderSplitScreen() {
+      const enabled = getEnabledCameras();
+      // When 1 camera is enabled, BabyCam enters LiveFullScreen with the Fullscreen Grid TopAppBar action!
+      if (enabled.length === 1) {
+        return renderSingleCamScreen(true);
+      }
+
+      const activeAudio = state.activeAudioCameraId;
+      const cardsHtml = enabled.map(cam => {
+        const isAlerting = !!state.alertBadges[cam.id];
+        const alertType = isAlerting ? state.alertBadges[cam.id].triggerType : null;
+        const hasAudio = cam.id === activeAudio && !state.isMuted;
+        const status = state.streamStatus[cam.id] || 'PLAYING';
+        const qual = getResolvedQuality(cam.id, enabled.length);
+        const cryRem = state.cryPriorityCameraId === cam.id ? Math.max(0, Math.ceil((state.cryPriorityUntilMs - Date.now()) / 1000)) : 0;
+
+        return `
+          <div class="split-tile-card ${hasAudio ? 'has-audio' : ''} ${isAlerting ? 'alerting' : ''}" onclick="expandToSingle('${cam.id}')">
+            <canvas class="tile-canvas" data-cam-id="${cam.id}" data-scale="FIT_LETTERBOX"></canvas>
+            <div class="tile-top-bar">
+              <div class="tile-top-row">
+                <span class="hud-pill">${cam.name} <span style="opacity:0.65; font-weight:500;">${cam.ip}</span></span>
+                <button class="hud-pill" onclick="event.stopPropagation(); cycleQuality('${cam.id}')" title="Cycle SD/HD">${qual}</button>
+              </div>
+              ${isAlerting ? `<div><span class="hud-pill alert">● ${alertType === 'TAPO_BABY_CRY' ? 'Baby Cry' : 'Motion'}</span></div>` : ''}
+            </div>
+            ${status !== 'PLAYING' ? `
+              <div class="tile-status-center">
+                ${status === 'CONNECTING' ? `<div class="spinner"></div><span class="hud-pill">Connecting RTSP...</span>` :
+                `<span class="hud-pill warn">STALLED · ${cam.ip}</span>
+                 <button class="retry-btn" onclick="event.stopPropagation(); retryTile('${cam.id}')">${svgIcon('refresh', 13)} Retry</button>`}
+              </div>
+            ` : ''}
+            <div class="tile-bottom-bar">
+              <button class="hud-pill ${hasAudio ? 'audio-on' : ''}" onclick="event.stopPropagation(); selectAudioCamera('${cam.id}', true)">
+                ${hasAudio ? (cryRem > 0 ? `🔊 Audio · Cry ${cryRem}s` : '🔊 Audio · Active') : '🔇 Listen'}
+              </button>
+              <span class="hud-pill">${cam.ptz ? 'PTZ' : 'Fixed'} · Expand</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <header class="app-topbar">
+          <div class="app-topbar-title">
+            <span class="truncate">Split (${enabled.length} Cameras)</span>
+          </div>
+          <div class="app-topbar-actions">
+            <button class="icon-btn" onclick="toggleMuteAll()" title="${state.isMuted ? 'Unmute' : 'Mute'}">
+              ${svgIcon(state.isMuted ? 'volumeOff' : 'volumeOn')}
+            </button>
+            <button class="icon-btn" onclick="showToast('Alert Log: Tapo Baby Cry & Motion history')" title="Alert log">
+              ${svgIcon('history')}
+            </button>
+            <button class="icon-btn" onclick="showToast('Settings route (SETTINGS_GUARD pauses streams)')" title="Settings">
+              ${svgIcon('settings')}
+            </button>
+            <button class="icon-btn accent" onclick="goScreen('config')" title="Configure Grid" aria-label="Configure Grid">
+              ${svgIcon('tune')}
+            </button>
+            <button class="icon-btn accent" onclick="goScreen('immersive')" title="Fullscreen Grid" aria-label="Fullscreen Grid">
+              ${svgIcon('fullscreen')}
+            </button>
+          </div>
+        </header>
+        <div class="split-scroll">
+          <div class="split-entry-banner">
+            <span>Grid Config: <strong style="color:var(--primary);">${PRESETS.find(p => p.id === state.gridConfig.preset).label}</strong> · ${state.gridConfig.tileScaleMode === 'FIT_LETTERBOX' ? 'Fit 16:9' : 'Fill/Crop'}</span>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button class="preset-chip" onclick="goScreen('config')">Configure Grid</button>
+              <button class="preset-chip active" onclick="goScreen('immersive')">Fullscreen Grid ↗</button>
+            </div>
+          </div>
+          <div class="split-cards-grid">${cardsHtml}</div>
+        </div>
+      `;
+    }
+
+    function renderImmersiveGrid(withConfigSheet = false) {
+      const resolved = resolveEffectiveGrid();
+      const slots = resolved.slots;
+      const count = resolved.topology;
+      const isLandscape = state.orientation === 'landscape';
+      const scaleMode = state.gridConfig.tileScaleMode;
+
+      let layoutClass = 'layout-1';
+      if (count === 2) layoutClass = isLandscape ? 'layout-2-landscape' : 'layout-2-portrait';
+      else if (count === 3) layoutClass = isLandscape ? 'layout-3-landscape' : 'layout-3-portrait';
+      else if (count >= 4) layoutClass = 'layout-4';
+
+      const showOverlay = state.overlayVisible && !withConfigSheet;
+      const pct = state.overlayTotalMs > 0 ? Math.max(0, Math.min(100, (state.overlayRemainingMs / state.overlayTotalMs) * 100)) : 0;
+      const secStr = (state.overlayRemainingMs / 1000).toFixed(1);
+
+      const tilesHtml = slots.map((camId, idx) => {
+        if (!camId) {
+          return `
+            <div class="grid-tile empty-slot" onclick="toggleOverlayReveal()">
+              <div style="font-size:12px; font-weight:700; color:var(--on-bg);">Empty Slot ${idx + 1}</div>
+              <div style="font-size:10.5px;">Unassigned slot</div>
+              ${showOverlay ? `<button class="preset-chip active" onclick="event.stopPropagation(); goScreen('config')">Assign Camera</button>` : ''}
+            </div>
+          `;
+        }
+
+        const cam = getCamera(camId);
+        const isAlerting = !!state.alertBadges[camId];
+        const alertType = isAlerting ? state.alertBadges[camId].triggerType : null;
+        const isPromoted = state.promotedAlertCameraIds.includes(camId);
+        const hasAudio = state.activeAudioCameraId === camId && !state.isMuted;
+        const status = state.streamStatus[camId] || 'PLAYING';
+        const qual = getResolvedQuality(camId, resolved.activeCameraIds.length);
+        const cryRem = state.cryPriorityCameraId === camId ? Math.max(0, Math.ceil((state.cryPriorityUntilMs - Date.now()) / 1000)) : 0;
+
+        return `
+          <div class="grid-tile ${hasAudio ? 'audio-focused' : ''} ${isAlerting ? 'alerting' : ''}" onclick="toggleOverlayReveal()">
+            <canvas class="tile-canvas" data-cam-id="${cam.id}" data-scale="${scaleMode}"></canvas>
+
+            <!-- Minimal Always-Visible Corner Safety Layer (SPEC §4.4.2) -->
+            <div class="tile-top-bar">
+              <div class="tile-top-row">
+                <span class="hud-pill">${cam.name}${idx === 0 && count === 3 ? ' · Primary' : ''}</span>
+                <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
+                  ${isPromoted ? `<span class="hud-pill pinned">Alert pinned</span>` : ''}
+                  ${isAlerting ? `<span class="hud-pill alert">● ${alertType === 'TAPO_BABY_CRY' ? 'Cry' : 'Motion'}</span>` : ''}
+                  ${hasAudio ? `<span class="hud-pill audio-on">🔊</span>` : (state.isMuted && idx === 0 ? `<span class="hud-pill muted">🔇</span>` : '')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Connecting / Stalled Overlay -->
+            ${status !== 'PLAYING' ? `
+              <div class="tile-status-center">
+                ${status === 'CONNECTING'
+                  ? `<div class="spinner"></div><span class="hud-pill">Connecting...</span>`
+                  : `<span class="hud-pill warn">${showOverlay ? `STALLED · ${cam.ip}` : 'STALLED · Tap for Retry'}</span>
+                     ${showOverlay ? `<button class="retry-btn" onclick="event.stopPropagation(); retryTile('${cam.id}')">${svgIcon('refresh', 13)} Retry</button>` : ''}`
+                }
+              </div>
+            ` : ''}
+
+            <!-- Revealed Per-Tile Controls (SPEC §4.4.3) -->
+            ${showOverlay ? `
+              <div class="tile-revealed-controls" onclick="event.stopPropagation()">
+                <div style="display:flex; align-items:center; gap:4px;">
+                  <button class="hud-pill ${hasAudio ? 'audio-on' : 'primary-on'}" onclick="selectAudioCamera('${cam.id}', true)">
+                    ${hasAudio ? (cryRem > 0 ? `Audio · Cry ${cryRem}s` : 'Audio · Active') : 'Listen'}
+                  </button>
+                  <button class="hud-pill" onclick="cycleQuality('${cam.id}')">${qual}</button>
+                  ${isPromoted ? `<button class="hud-pill warn" onclick="dismissPromotedAlert('${cam.id}')">Dismiss</button>` : ''}
+                </div>
+                <button class="hud-pill" onclick="expandToSingle('${cam.id}')" title="Expand to Single-Cam PTZ/Record">
+                  ${svgIcon('fullscreen', 11)} Expand
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const presetName = PRESETS.find(p => p.id === resolved.preset).label;
+      const audioStripPills = resolved.activeCameraIds.map(id => {
+        const c = getCamera(id);
+        const active = state.activeAudioCameraId === id && !state.isMuted;
+        return `<button class="audio-strip-pill ${active ? 'active' : ''}" onclick="event.stopPropagation(); selectAudioCamera('${id}', true)">${active ? '🔊' : '🔈'} ${c.name}</button>`;
+      }).join('');
+
+      return `
+        <div class="immersive-grid-root">
+          <div class="grid-layout ${layoutClass}">${tilesHtml}</div>
+
+          <!-- Top Tap-to-Reveal Action Bar -->
+          <div class="immersive-overlay-top ${showOverlay ? '' : 'hidden-overlay'}" onclick="event.stopPropagation()">
+            <div class="immersive-overlay-top-row">
+              <button class="overlay-action-btn" onclick="goScreen('split')">
+                ${svgIcon('exitFullscreen', 15)} <span>Exit</span>
+              </button>
+              <span class="hud-pill">${presetName} · ${resolved.activeCameraIds.length} Cam${resolved.activeCameraIds.length === 1 ? '' : 's'}</span>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <button class="overlay-action-btn" onclick="goScreen('config')">
+                  ${svgIcon('tune', 14)} <span>Grid</span>
+                </button>
+                <button class="overlay-action-btn ${state.isMuted ? 'muted-state' : ''}" onclick="toggleMuteAll()">
+                  ${svgIcon(state.isMuted ? 'volumeOff' : 'volumeOn', 15)} <span>${state.isMuted ? 'Unmute' : 'Mute All'}</span>
+                </button>
+              </div>
+            </div>
+            <div class="autohide-bar-wrap">
+              <span>${withConfigSheet ? 'Paused (Config Open)' : `Auto-hide ${secStr}s`}</span>
+              <div class="autohide-track"><div class="autohide-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+
+          <!-- Bottom Quick Audio Switcher Strip (shown when >= 2 slots) -->
+          ${resolved.activeCameraIds.length >= 2 ? `
+            <div class="immersive-overlay-bottom ${showOverlay ? '' : 'hidden-overlay'}" onclick="event.stopPropagation()">
+              ${audioStripPills}
+              <button class="audio-strip-pill ${state.isMuted ? 'mute-active' : ''}" onclick="toggleMuteAll()">
+                ${state.isMuted ? '🔇 Muted' : '🔇 Mute'}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderConfigSheetModal() {
+      const draft = state.draftConfig;
+      const enabledCount = getEnabledCameras().length;
+      const visibleSlotCount = getDraftVisibleSlotCount(draft);
+      const selectedIdx = Math.min(state.draftSelectedSlotIdx, visibleSlotCount - 1);
+      const visibleAssignedCount = draft.slots
+        .slice(0, visibleSlotCount)
+        .filter(id => id && state.enabledMap[id]).length;
+
+      const isLand = state.orientation === 'landscape';
+      let previewLayoutClass = 'layout-1';
+      if (visibleSlotCount === 2) previewLayoutClass = isLand ? 'layout-2-landscape' : 'layout-2-portrait';
+      else if (visibleSlotCount === 3) previewLayoutClass = isLand ? 'layout-3-landscape' : 'layout-3-portrait';
+      else if (visibleSlotCount >= 4) previewLayoutClass = 'layout-4';
+
+      const presetButtons = PRESETS.map(p => `
+        <button class="preset-chip ${draft.preset === p.id ? 'active' : ''}" onclick="draftSetPreset('${p.id}')">${p.label}</button>
+      `).join('');
+
+      const scaleClass = draft.tileScaleMode === 'FIT_LETTERBOX' ? 'fit-mode' : 'fill-mode';
+
+      const gridSlotCells = Array.from({ length: visibleSlotCount }, (_, idx) => {
+        const camId = draft.slots[idx];
+        const cam = camId && state.enabledMap[camId] ? getCamera(camId) : null;
+        const isPrimary = idx === 0 && visibleSlotCount === 3;
+        const isSelected = idx === selectedIdx;
+        const isSwapSource = state.draftSwapSourceIdx === idx;
+        const isSwapTarget = state.draftSwapSourceIdx !== null && state.draftSwapSourceIdx !== idx;
+        const isAudio = cam && state.activeAudioCameraId === cam.id;
+
+        const options = [
+          `<option value="" ${!cam ? 'selected' : ''}>Empty Slot</option>`,
+          ...CAMERAS_CATALOG.map(c => {
+            const isEnabled = !!state.enabledMap[c.id];
+            const otherSlot = draft.slots.indexOf(c.id);
+            const suffix = !isEnabled
+              ? ' (Off · E3)'
+              : (otherSlot !== -1 && otherSlot !== idx ? ` (S${otherSlot + 1} ⇄)` : '');
+            return `<option value="${c.id}" ${cam && cam.id === c.id ? 'selected' : ''} ${!isEnabled ? 'disabled' : ''}>${c.name}${suffix}</option>`;
+          })
+        ].join('');
+
+        return `
+          <div class="config-slot-cell ${scaleClass} ${!cam ? 'empty' : ''} ${isSelected ? 'selected' : ''} ${isSwapSource ? 'swap-source' : ''} ${isSwapTarget ? 'swap-target' : ''}"
+               data-slot-index="${idx}"
+               onclick="draftSelectSlotCell(${idx})">
+            <div class="config-slot-top">
+              <span class="slot-num-badge">Slot ${idx + 1}${isPrimary ? ' · Primary' : ''}</span>
+              <div style="display:flex; align-items:center; gap:3px;">
+                ${isAudio ? `<span class="hud-pill audio-on" style="font-size:8.5px; padding:1px 5px;">🔊</span>` : ''}
+                ${visibleSlotCount > 1 ? `
+                  <button class="mini-icon-btn ${isSwapSource ? 'active-swap' : ''}"
+                          title="${isSwapSource ? 'Cancel swap' : 'Swap Slot ' + (idx + 1) + ' with another slot'}"
+                          onclick="event.stopPropagation(); draftToggleSwapSource(${idx})">⇄</button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="config-slot-center">
+              <div class="config-slot-cam-name">${cam ? cam.name : 'Empty Slot'}</div>
+              <div style="font-size:9px; color:${isSwapTarget ? 'var(--secondary)' : 'var(--on-surface-variant)'};">
+                ${isSwapTarget
+                  ? `Tap to swap w/ Slot ${state.draftSwapSourceIdx + 1}`
+                  : (cam ? `${cam.ip} · ${draft.tileScaleMode === 'FIT_LETTERBOX' ? 'Fit 16:9' : 'Fill'}` : 'Tap or pick below')}
+              </div>
+            </div>
+
+            <div class="config-slot-bottom" onclick="event.stopPropagation()">
+              <select class="slot-select"
+                      aria-label="Slot ${idx + 1} camera"
+                      onchange="draftAssignSlot(${idx}, this.value)">${options}</select>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const selectedCamId = draft.slots[selectedIdx];
+      const selectedIsPrimary = selectedIdx === 0 && visibleSlotCount === 3;
+      const quickAssignChips = [
+        ...CAMERAS_CATALOG.map(c => {
+          const isEnabled = !!state.enabledMap[c.id];
+          const assignedAt = draft.slots.indexOf(c.id);
+          const isHere = selectedCamId === c.id;
+          const elsewhereTag = !isHere && assignedAt !== -1
+            ? `<span class="slot-tag">S${assignedAt + 1} ⇄</span>`
+            : '';
+          return `
+            <button class="slot-cam-chip ${isHere ? 'assigned-here' : ''}"
+                    ${!isEnabled ? 'disabled title="Disabled in Cameras (E3)"' : ''}
+                    onclick="draftAssignSlot(${selectedIdx}, '${c.id}')">
+              <span>${c.name}${!isEnabled ? ' (Off)' : ''}</span>
+              ${elsewhereTag}
+            </button>
+          `;
+        }),
+        `<button class="slot-cam-chip clear-chip ${!selectedCamId ? 'assigned-here' : ''}"
+                 onclick="draftAssignSlot(${selectedIdx}, '')">Empty</button>`
+      ].join('');
+
+      return `
+        <div class="sheet-backdrop" onclick="if(event.target===this) draftCancel();">
+          <div class="config-sheet" role="dialog" aria-label="Configure Camera Grid">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+              <div>
+                <h2>Configure Camera Grid</h2>
+                <div style="font-size:10.5px; color:var(--on-surface-variant);">System bars restored · Tap any grid slot to assign or swap</div>
+              </div>
+              <span class="hud-pill primary-on">${enabledCount} Enabled</span>
+            </div>
+
+            <div class="sheet-body">
+              <!-- Left Column in Landscape -->
+              <div class="sheet-col">
+                <div>
+                  <div class="sheet-section-label">Grid Layout Preset</div>
+                  <div class="preset-grid">${presetButtons}</div>
+                </div>
+
+                <div>
+                  <div class="sheet-section-label">Tile Scaling Mode</div>
+                  <div class="preset-grid">
+                    <button class="preset-chip ${draft.tileScaleMode === 'FIT_LETTERBOX' ? 'active' : ''}" onclick="draftSetScaleMode('FIT_LETTERBOX')">Fit 16:9 (Full FOV)</button>
+                    <button class="preset-chip ${draft.tileScaleMode === 'FILL_CROP' ? 'active' : ''}" onclick="draftSetScaleMode('FILL_CROP')">Fill / Crop</button>
+                  </div>
+                </div>
+
+                <label class="sheet-check-row">
+                  <input type="checkbox" ${draft.preferImmersiveOnSplit ? 'checked' : ''} onchange="draftTogglePreferImmersive()" style="accent-color:var(--primary); width:15px; height:15px;" />
+                  <span>Open Split-Screen directly in Fullscreen Grid</span>
+                </label>
+
+                <div class="e3-notice">
+                  <strong>E3 Safety:</strong> Unassigned cameras stay armed for cry &amp; motion alerts in the background and will auto-pin if an alert triggers.
+                </div>
+              </div>
+
+              <!-- Right Column in Landscape: Visual In-Grid Slot Editor -->
+              <div class="sheet-col">
+                <div class="config-grid-header">
+                  <div class="sheet-section-label" style="margin:0;">
+                    Grid Preview &amp; Slots (${isLand ? 'Landscape' : 'Portrait'} · ${visibleSlotCount} Slot${visibleSlotCount === 1 ? '' : 's'})
+                  </div>
+                  ${draft.preset === 'AUTO' && visibleSlotCount < 4 ? `
+                    <button class="mini-icon-btn" onclick="draftAddAutoSlot()" title="Add another slot in Auto mode">+ Slot</button>
+                  ` : ''}
+                </div>
+
+                <div class="config-grid-frame" aria-label="Interactive grid slot layout">
+                  <div class="config-grid-layout ${previewLayoutClass}">
+                    ${gridSlotCells}
+                  </div>
+                </div>
+
+                <div class="slot-quick-bar">
+                  <div class="slot-quick-header">
+                    <span>Editing Slot ${selectedIdx + 1}${selectedIsPrimary ? ' (Primary)' : ''}</span>
+                    ${visibleSlotCount > 1 ? `
+                      <div style="display:flex; align-items:center; gap:4px;">
+                        <button class="mini-icon-btn" onclick="draftMoveSlot(${selectedIdx}, -1)" ${selectedIdx === 0 ? 'disabled' : ''} title="Swap with previous slot">←</button>
+                        <button class="mini-icon-btn" onclick="draftMoveSlot(${selectedIdx}, 1)" ${selectedIdx >= visibleSlotCount - 1 ? 'disabled' : ''} title="Swap with next slot">→</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <div class="slot-quick-chips">${quickAssignChips}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sheet-footer">
+              ${visibleAssignedCount === 0 ? `<div class="sheet-validation-err">Assign at least 1 camera in the visible grid slots to apply</div>` : ''}
+              <button class="m3-btn text" onclick="draftResetToAuto()">Reset to Auto</button>
+              <div style="display:flex; gap:6px;">
+                <button class="m3-btn outlined" onclick="draftCancel()">Cancel</button>
+                <button class="m3-btn filled" onclick="draftApply()" ${visibleAssignedCount === 0 ? 'disabled' : ''}>Apply Layout</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSingleCamScreen(isOneCamEntryMode = false) {
+      const cam = getCamera(isOneCamEntryMode ? getEnabledCameras()[0].id : state.singleCameraId) || CAMERAS_CATALOG[0];
+      const enabled = getEnabledCameras();
+      const isAlerting = !!state.alertBadges[cam.id];
+      const alertType = isAlerting ? state.alertBadges[cam.id].triggerType : null;
+      const isRec = state.recordingCameraIds.includes(cam.id);
+      const recSec = state.recordingElapsed[cam.id] || 0;
+      const isMuted = state.isMuted || state.activeAudioCameraId !== cam.id;
+      const qual = getResolvedQuality(cam.id, 1);
+      const status = state.streamStatus[cam.id] || 'PLAYING';
+
+      const camSwitchPills = enabled.length > 1 ? `
+        <div style="display:flex; flex-wrap:wrap; gap:5px;">
+          ${enabled.map(c => `
+            <button class="preset-chip ${c.id === cam.id ? 'active' : ''}" onclick="expandToSingle('${c.id}')">${c.name}</button>
+          `).join('')}
+        </div>
+      ` : '';
+
+      return `
+        <header class="app-topbar">
+          <div class="app-topbar-title">
+            <span class="truncate">${cam.name}</span>
+            ${isAlerting ? `<span class="hud-pill alert">● ${alertType === 'TAPO_BABY_CRY' ? 'Baby Cry' : 'Motion'}</span>` : ''}
+          </div>
+          <div class="app-topbar-actions">
+            <button class="icon-btn accent" onclick="goScreen('immersive')" title="Fullscreen Grid" aria-label="Fullscreen Grid">
+              ${svgIcon('fullscreen')}
+            </button>
+            ${enabled.length > 1 ? `
+              <button class="icon-btn" onclick="goScreen('split')" title="Split view" aria-label="Split view">
+                ${svgIcon('grid')}
+              </button>
+            ` : ''}
+            <button class="icon-btn" onclick="showToast('Alert Log opened')" title="Alert log">
+              ${svgIcon('history')}
+            </button>
+            <button class="icon-btn" onclick="showToast('Settings opened')" title="Settings">
+              ${svgIcon('settings')}
+            </button>
+          </div>
+        </header>
+
+        <div class="single-cam-root">
+          <div class="single-video-pane">
+            <canvas class="tile-canvas" data-cam-id="${cam.id}" data-scale="FIT_LETTERBOX" data-pan-x="${state.ptzOffset.x}" data-pan-y="${state.ptzOffset.y}"></canvas>
+            <div class="tile-top-bar">
+              <div class="tile-top-row">
+                <span class="hud-pill">${cam.ip}:${cam.port}</span>
+                <div style="display:flex; gap:4px;">
+                  ${isRec ? `<span class="hud-pill alert">● REC 00:${String(recSec).padStart(2, '0')}</span>` : ''}
+                  <button class="hud-pill" onclick="cycleQuality('${cam.id}')">${isRec ? `🔒 ${qual}` : qual}</button>
+                </div>
+              </div>
+            </div>
+            ${status !== 'PLAYING' ? `
+              <div class="tile-status-center">
+                ${status === 'CONNECTING' ? `<div class="spinner"></div><span class="hud-pill">Connecting...</span>` :
+                `<span class="hud-pill warn">STALLED</span>
+                 <button class="retry-btn" onclick="retryTile('${cam.id}')">${svgIcon('refresh', 13)} Retry</button>`}
+              </div>
+            ` : ''}
+            <div class="tile-bottom-bar">
+              <button class="hud-pill ${!isMuted ? 'audio-on' : ''}" onclick="${isMuted ? `selectAudioCamera('${cam.id}', true)` : 'toggleMuteAll()'}">
+                ${isMuted ? '🔇 Unmute Audio' : '🔊 Live Audio'}
+              </button>
+              <button class="hud-pill primary-on" onclick="goScreen('immersive')">Fullscreen Grid ↗</button>
+            </div>
+          </div>
+
+          <div class="single-controls-pane">
+            <div class="action-row">
+              <button class="ctrl-btn" onclick="takeSnapshot('${cam.id}')">${svgIcon('camera', 14)} Snapshot</button>
+              <button class="ctrl-btn ${isRec ? 'recording' : ''}" onclick="toggleRecording('${cam.id}')">
+                ● ${isRec ? `Stop (${recSec}s)` : 'MP4 Record'}
+              </button>
+            </div>
+
+            ${cam.ptz ? `
+              <div class="ptz-card">
+                <div style="width:100%; display:flex; align-items:center; justify-content:space-between; font-size:11px; font-weight:700;">
+                  <span>ONVIF Pan / Tilt (E2)</span>
+                  <button style="color:var(--primary); font-size:10.5px;" onclick="ptzStop()">Center</button>
+                </div>
+                <div class="dpad-grid">
+                  <button class="dpad-btn" onclick="ptzNudge(-1, -1)">↖</button>
+                  <button class="dpad-btn" onclick="ptzNudge(0, -1)">▲</button>
+                  <button class="dpad-btn" onclick="ptzNudge(1, -1)">↗</button>
+                  <button class="dpad-btn" onclick="ptzNudge(-1, 0)">◀</button>
+                  <button class="dpad-center" onclick="ptzStop()">STOP</button>
+                  <button class="dpad-btn" onclick="ptzNudge(1, 0)">▶</button>
+                  <button class="dpad-btn" onclick="ptzNudge(-1, 1)">↙</button>
+                  <button class="dpad-btn" onclick="ptzNudge(0, 1)">▼</button>
+                  <button class="dpad-btn" onclick="ptzNudge(1, 1)">↘</button>
+                </div>
+                <div style="font-size:10px; color:var(--on-surface-variant); text-align:center; font-family:var(--font-mono);">${state.ptzStatusText}</div>
+              </div>
+            ` : `
+              <div class="e3-notice">Fixed camera (${cam.name}): ONVIF PTZ not supported.</div>
+            `}
+
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:var(--on-surface-variant);">Switch Camera</div>
+              ${camSwitchPills || '<span style="font-size:11px; color:var(--on-surface-variant);">Single camera enabled — tap Fullscreen Grid icon above for 1×1 edge-to-edge mode.</span>'}
+            </div>
+
+            <div style="display:flex; gap:6px; margin-top:auto;">
+              <button class="m3-btn filled" style="flex:1; justify-content:center;" onclick="goScreen('immersive')">Fullscreen Grid</button>
+              ${enabled.length > 1 ? `<button class="m3-btn outlined" style="flex:1; justify-content:center;" onclick="goScreen('split')">Split View</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInspectorAndCompliance() {
+      const effective = resolveEffectiveGrid();
+      const streams = getActiveRtspStreamIds();
+      const audioTracks = getActiveAudioTracksCount();
+      const audioCam = state.activeAudioCameraId ? getCamera(state.activeAudioCameraId) : null;
+
+      const slotsSummary = state.gridConfig.slots
+        .map((id, i) => `${i + 1}:${id ? getCamera(id).name : 'empty'}`)
+        .join(', ');
+
+      const isImmersiveCtx = state.screen === 'immersive' || (state.screen === 'config' && state.prevScreenBeforeConfig === 'immersive');
+      const kvs = [
+        ['lifecycleState', state.sleeping ? 'IDLE_SCREEN_OFF' : state.lifecycleState, state.sleeping ? 'warn' : (Object.keys(state.alertBadges).length ? 'danger' : 'ok')],
+        ['layoutMode', state.layoutMode, ''],
+        ['isImmersiveGrid', state.screen === 'config' && state.prevScreenBeforeConfig === 'immersive' ? 'true (bars restored for sheet)' : String(state.screen === 'immersive'), isImmersiveCtx ? 'ok' : ''],
+        ['preset', `${state.gridConfig.preset} (${state.gridConfig.tileScaleMode})`, ''],
+        ['slots (saved)', `[${slotsSummary}]`, ''],
+        ['slots (effective)', `[${effective.slots.map(id => id ? getCamera(id).name : 'null').join(', ')}]`, ''],
+        ['activeAudioCameraId', audioCam ? `${audioCam.id} (${audioCam.name})` : 'null', ''],
+        ['isMuted', String(state.isMuted), state.isMuted ? 'warn' : 'ok'],
+        ['overlayVisible', state.screen === 'immersive' ? String(state.overlayVisible) : (state.screen === 'config' && state.prevScreenBeforeConfig === 'immersive' ? `${state.overlayVisible} (paused · sheet open)` : 'N/A (TopAppBar)'), ''],
+        ['promotedAlertCameraIds', JSON.stringify(state.promotedAlertCameraIds), state.promotedAlertCameraIds.length ? 'warn' : ''],
+        ['activeAudioTracks', `${audioTracks} (AudioFlinger)`, audioTracks === 0 ? 'warn' : 'ok'],
+        ['activeRtspStreams', `${streams.length} (${streams.map(id => getCamera(id).name).join(', ') || 'none'})`, ''],
+        ['osScreenTimeout', state.lastInteractionStr, 'ok']
+      ];
+
+      document.getElementById('stateInspector').innerHTML = kvs.map(([k, v, cls]) => `
+        <div class="kv-key">${k}</div>
+        <div class="kv-val ${cls}">${v}</div>
+      `).join('');
+
+      const checks = [
+        ['E1 Local LAN Only', 'RFC 1918 · 0 CDN'],
+        ['E2 Pan/Tilt PTZ Only', 'No presets/tours'],
+        ['E3 Armed Background', `${getEnabledCameras().length} armed · On/Off`],
+        ['E4 Tapo Read-Only', 'No cancel/snooze'],
+        ['E5 OS Screen Sleep', 'ON_AFTER_RELEASE'],
+        ['E6 Untouched Vol/Bri', 'Media3 track mute'],
+        ['E7 Silent Wake Notif', 'Channel silent'],
+        ['E8 Sleep Audio = 0', state.sleeping ? `Tracks: ${audioTracks}` : `Awake: ${audioTracks}/1`],
+        ['E9 specialUse FGS', 'No mediaPlayback'],
+        ['R2/R4 Offline HTML', '0 external scripts']
+      ];
+
+      document.getElementById('complianceMatrix').innerHTML = checks.map(([label, note]) => `
+        <div class="compliance-row">
+          <span style="font-weight:600; color:var(--on-bg);">${label}</span>
+          <span class="badge-pass">✓ ${note}</span>
+        </div>
+      `).join('');
+    }
+
+    function render() {
+      const isLandscape = state.orientation === 'landscape';
+      const viewport = document.getElementById('pixel3Viewport');
+      const studioMain = document.getElementById('studioMain');
+      const sysStatus = document.getElementById('sysStatusBar');
+      const sysNav = document.getElementById('sysNavBar');
+      const sleepEl = document.getElementById('sleepOverlay');
+
+      viewport.classList.toggle('landscape', isLandscape);
+      studioMain.classList.toggle('landscape-mode', isLandscape);
+
+      document.getElementById('btnPortrait').classList.toggle('active', !isLandscape);
+      document.getElementById('btnLandscape').classList.toggle('active', isLandscape);
+      document.getElementById('viewportBadge').textContent = isLandscape ? '786×393 px · Landscape' : '393×786 px · Portrait';
+
+      document.getElementById('tabSplit').classList.toggle('active', state.screen === 'split');
+      document.getElementById('tabConfig').classList.toggle('active', state.screen === 'config');
+      document.getElementById('tabImmersive').classList.toggle('active', state.screen === 'immersive');
+      document.getElementById('tabSingle').classList.toggle('active', state.screen === 'single');
+
+      const btnOne = document.getElementById('btnOneCamMode');
+      btnOne.classList.toggle('active', state.oneCamMode);
+      btnOne.textContent = `1-Cam Entry Mode: ${state.oneCamMode ? 'ON' : 'OFF'}`;
+
+      // Fleet chips
+      document.getElementById('fleetChips').innerHTML = CAMERAS_CATALOG.map(c => {
+        const on = !!state.enabledMap[c.id];
+        return `<button class="cam-toggle-chip ${on ? 'enabled' : ''}" onclick="toggleCameraEnabled('${c.id}')">${on ? '●' : '○'} ${c.name}</button>`;
+      }).join('');
+
+      // System bars hidden ONLY in Immersive Fullscreen Grid when config sheet is closed & screen awake
+      const hideBars = state.screen === 'immersive' && !state.sleeping;
+      sysStatus.classList.toggle('hidden-immersive', hideBars);
+      sysNav.classList.toggle('hidden-immersive', hideBars);
+
+      sleepEl.classList.toggle('hidden', !state.sleeping);
+
+      const appRoot = document.getElementById('appRoot');
+      if (state.screen === 'split') {
+        appRoot.innerHTML = renderSplitScreen();
+      } else if (state.screen === 'immersive') {
+        appRoot.innerHTML = renderImmersiveGrid(false);
+      } else if (state.screen === 'config') {
+        const bgHtml = state.prevScreenBeforeConfig === 'split'
+          ? renderSplitScreen()
+          : renderImmersiveGrid(true);
+        appRoot.innerHTML = bgHtml + renderConfigSheetModal();
+      } else if (state.screen === 'single') {
+        appRoot.innerHTML = renderSingleCamScreen(false);
+      }
+
+      renderInspectorAndCompliance();
+      syncImmersiveOverlayClearance();
+      drawAllCanvases();
+    }
+
+    // Dynamically inset per-tile HUD bars, controls, and center status boxes so
+    // neither .immersive-overlay-top nor .immersive-overlay-bottom ever occludes
+    // or overlaps any tile badge, Retry button, or per-tile control across all
+    // presets (1-up..4-up) and orientations (393x786 / 786x393).
+    function syncImmersiveOverlayClearance() {
+      const root = document.querySelector('.immersive-grid-root');
+      if (!root) return;
+      const topOverlay = root.querySelector('.immersive-overlay-top:not(.hidden-overlay)');
+      const bottomOverlay = root.querySelector('.immersive-overlay-bottom:not(.hidden-overlay)');
+      const topRect = topOverlay ? topOverlay.getBoundingClientRect() : null;
+      const bottomRect = bottomOverlay ? bottomOverlay.getBoundingClientRect() : null;
+
+      root.querySelectorAll('.grid-tile').forEach(tile => {
+        const tileRect = tile.getBoundingClientRect();
+        if (tileRect.width <= 0 || tileRect.height <= 0) return;
+
+        const topBar = tile.querySelector('.tile-top-bar');
+        const revCtrls = tile.querySelector('.tile-revealed-controls');
+        const statusCenter = tile.querySelector('.tile-status-center');
+
+        if (topBar) {
+          if (topRect && tileRect.top < topRect.bottom + 2) {
+            const topOffset = Math.max(6, Math.ceil(topRect.bottom - tileRect.top + 4));
+            topBar.style.top = topOffset + 'px';
+          } else {
+            topBar.style.top = '6px';
+          }
+        }
+
+        if (revCtrls) {
+          if (bottomRect && tileRect.bottom > bottomRect.top - 2) {
+            const bottomOffset = Math.max(6, Math.ceil(tileRect.bottom - bottomRect.top + 4));
+            revCtrls.style.bottom = bottomOffset + 'px';
+          } else {
+            revCtrls.style.bottom = '6px';
+          }
+        }
+
+        const topUsed = topBar
+          ? Math.ceil(topBar.getBoundingClientRect().bottom - tileRect.top + 3)
+          : (topRect && tileRect.top < topRect.bottom + 2 ? Math.ceil(topRect.bottom - tileRect.top + 4) : 6);
+
+        let bottomUsed = 6;
+        if (revCtrls) {
+          bottomUsed = Math.max(6, Math.ceil(tileRect.bottom - revCtrls.getBoundingClientRect().top + 3));
+        } else if (bottomRect && tileRect.bottom > bottomRect.top - 2) {
+          bottomUsed = Math.max(6, Math.ceil(tileRect.bottom - bottomRect.top + 4));
+        }
+
+        if (statusCenter) {
+          statusCenter.style.paddingTop = topUsed + 'px';
+          statusCenter.style.paddingBottom = bottomUsed + 'px';
+        }
+
+        if (tile.classList.contains('empty-slot')) {
+          const padTop = topRect && tileRect.top < topRect.bottom + 2 ? Math.ceil(topRect.bottom - tileRect.top + 6) : 12;
+          const padBot = bottomRect && tileRect.bottom > bottomRect.top - 2 ? Math.ceil(tileRect.bottom - bottomRect.top + 6) : 12;
+          tile.style.paddingTop = padTop + 'px';
+          tile.style.paddingBottom = padBot + 'px';
+        }
+      });
+    }
+
+    // =========================================================================
+    // Animated Night-Vision Tapo C200 Canvas Renderer (Zero External Assets)
+    // =========================================================================
+    function drawAllCanvases() {
+      if (state.sleeping) return;
+      const now = performance.now();
+      const t = now / 1000;
+      const canvases = document.querySelectorAll('canvas.tile-canvas');
+      canvases.forEach(canvas => {
+        const camId = canvas.dataset.camId;
+        const scaleMode = canvas.dataset.scale || 'FIT_LETTERBOX';
+        const panX = parseFloat(canvas.dataset.panX || '0');
+        const panY = parseFloat(canvas.dataset.panY || '0');
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round(rect.width * dpr);
+        const h = Math.round(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        // Compute 16:9 viewport inside tile (FIT_LETTERBOX vs FILL_CROP)
+        const targetRatio = 16 / 9;
+        const tileRatio = w / h;
+        let vw, vh, vx, vy;
+        if (scaleMode === 'FIT_LETTERBOX') {
+          if (tileRatio > targetRatio) {
+            vh = h;
+            vw = h * targetRatio;
+          } else {
+            vw = w;
+            vh = w / targetRatio;
+          }
+          vx = (w - vw) / 2;
+          vy = (h - vh) / 2;
+        } else {
+          // FILL_CROP
+          if (tileRatio > targetRatio) {
+            vw = w;
+            vh = w / targetRatio;
+          } else {
+            vh = h;
+            vw = h * targetRatio;
+          }
+          vx = (w - vw) / 2;
+          vy = (h - vh) / 2;
+        }
+
+        ctx.beginPath();
+        ctx.rect(scaleMode === 'FIT_LETTERBOX' ? vx : 0, scaleMode === 'FIT_LETTERBOX' ? vy : 0,
+                 scaleMode === 'FIT_LETTERBOX' ? vw : w, scaleMode === 'FIT_LETTERBOX' ? vh : h);
+        ctx.clip();
+
+        // IR Night-Vision Background Gradient
+        const grad = ctx.createRadialGradient(
+          vx + vw * 0.5 + panX * dpr,
+          vy + vh * 0.45 + panY * dpr,
+          vw * 0.05,
+          vx + vw * 0.5,
+          vy + vh * 0.5,
+          vw * 0.72
+        );
+        grad.addColorStop(0, '#1D2D23');
+        grad.addColorStop(0.65, '#0F1913');
+        grad.addColorStop(1, '#070C09');
+        ctx.fillStyle = grad;
+        ctx.fillRect(vx, vy, vw, vh);
+
+        ctx.save();
+        ctx.translate(vx + panX * dpr, vy + panY * dpr);
+        drawRoomScene(ctx, camId, vw, vh, t, dpr);
+        ctx.restore();
+
+        // Subtle IR Scanlines
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        for (let y = vy; y < vy + vh; y += 4 * dpr) {
+          ctx.fillRect(vx, y, vw, 1 * dpr);
+        }
+
+        // IR Timestamp Watermark (Tapo OSD style)
+        const clock = new Date();
+        const tsText = `2026-12-31 ${clock.toTimeString().slice(0, 8)}`;
+        ctx.font = `${Math.max(9, Math.round(vw * 0.028))}px ui-monospace, monospace`;
+        ctx.fillStyle = 'rgba(152, 201, 168, 0.72)';
+        ctx.fillText(tsText, vx + vw * 0.03, vy + vh * 0.93);
+
+        // Live Audio Waveform when this camera holds active audio
+        if (state.activeAudioCameraId === camId && !state.isMuted && state.streamStatus[camId] === 'PLAYING') {
+          const bars = 12;
+          const bw = Math.max(2, vw * 0.008);
+          const gap = bw * 1.6;
+          const bx0 = vx + vw - (bars * gap) - vw * 0.03;
+          const by0 = vy + vh * 0.93;
+          const isCry = state.alertBadges[camId]?.triggerType === 'TAPO_BABY_CRY';
+          ctx.fillStyle = isCry ? 'rgba(217, 56, 58, 0.9)' : 'rgba(127, 217, 184, 0.85)';
+          for (let i = 0; i < bars; i++) {
+            const amp = (0.35 + 0.65 * Math.abs(Math.sin(t * (isCry ? 9 : 4.2) + i * 0.75))) * vh * (isCry ? 0.12 : 0.07);
+            ctx.fillRect(bx0 + i * gap, by0 - amp, bw, amp);
+          }
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function drawRoomScene(ctx, camId, w, h, t, dpr) {
+      ctx.strokeStyle = 'rgba(152, 201, 168, 0.45)';
+      ctx.fillStyle = 'rgba(152, 201, 168, 0.12)';
+      ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
+
+      if (camId === 'cam-1') {
+        // Raphael: Crib view + gentle breathing baby silhouette
+        const cx = w * 0.2, cy = h * 0.22, cw = w * 0.6, ch = h * 0.56;
+        ctx.strokeRect(cx, cy, cw, ch);
+        ctx.fillRect(cx + 6 * dpr, cy + 6 * dpr, cw - 12 * dpr, ch - 12 * dpr);
+        // Crib slats
+        for (let i = 1; i <= 7; i++) {
+          const sx = cx + (cw / 8) * i;
+          ctx.beginPath();
+          ctx.moveTo(sx, cy);
+          ctx.lineTo(sx, cy + ch * 0.12);
+          ctx.moveTo(sx, cy + ch * 0.88);
+          ctx.lineTo(sx, cy + ch);
+          ctx.stroke();
+        }
+        // Sleeping baby breathing motion
+        const breath = Math.sin(t * 1.9) * (h * 0.012);
+        ctx.fillStyle = 'rgba(190, 232, 205, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, h * 0.53 + breath * 0.4, w * 0.14, h * 0.11 + breath * 0.3, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(w * 0.43, h * 0.43, h * 0.075, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (camId === 'cam-2') {
+        // Elena: Toddler bed + plush bear + nightlight halo
+        ctx.fillStyle = 'rgba(152, 201, 168, 0.10)';
+        ctx.fillRect(w * 0.14, h * 0.26, w * 0.72, h * 0.52);
+        ctx.strokeRect(w * 0.14, h * 0.26, w * 0.72, h * 0.52);
+        // Safety rail
+        ctx.beginPath();
+        ctx.moveTo(w * 0.22, h * 0.78);
+        ctx.lineTo(w * 0.70, h * 0.78);
+        ctx.stroke();
+        // Toddler silhouette
+        const stir = Math.sin(t * 1.3) * (w * 0.01);
+        ctx.fillStyle = 'rgba(190, 232, 205, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.52 + stir, h * 0.54, w * 0.19, h * 0.12, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(w * 0.33, h * 0.48, h * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+        // Corner nightlight glow
+        ctx.fillStyle = 'rgba(255, 193, 107, 0.16)';
+        ctx.beginPath();
+        ctx.arc(w * 0.88, h * 0.20, h * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (camId === 'cam-3') {
+        // Playroom: Playmat, blocks, rocking toy
+        ctx.strokeRect(w * 0.16, h * 0.36, w * 0.68, h * 0.46);
+        ctx.fillRect(w * 0.16, h * 0.36, w * 0.68, h * 0.46);
+        ctx.strokeRect(w * 0.22, h * 0.20, w * 0.24, h * 0.11);
+        const sway = Math.sin(t * 2.1) * 0.08;
+        ctx.save();
+        ctx.translate(w * 0.62, h * 0.58);
+        ctx.rotate(sway);
+        ctx.fillStyle = 'rgba(190, 232, 205, 0.28)';
+        ctx.fillRect(-w * 0.07, -h * 0.06, w * 0.14, h * 0.12);
+        ctx.restore();
+      } else {
+        // Hallway: Corridor perspective lines & doorway
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(w * 0.32, h * 0.24);
+        ctx.moveTo(w, 0); ctx.lineTo(w * 0.68, h * 0.24);
+        ctx.moveTo(0, h); ctx.lineTo(w * 0.32, h * 0.76);
+        ctx.moveTo(w, h); ctx.lineTo(w * 0.68, h * 0.76);
+        ctx.stroke();
+        ctx.strokeRect(w * 0.32, h * 0.24, w * 0.36, h * 0.52);
+      }
+    }
+
+    // =========================================================================
+    // Timers (Canvas 30fps, Overlay 4s Auto-Hide, Cry 30s Dwell, Recording)
+    // =========================================================================
+    let lastTickMs = performance.now();
+    function animationLoop(nowMs) {
+      const dt = Math.min(100, nowMs - lastTickMs);
+      lastTickMs = nowMs;
+
+      // Overlay auto-hide countdown (paused while GridConfigurationSheet is open)
+      if (state.screen === 'immersive' && state.overlayVisible && !state.sleeping) {
+        state.overlayRemainingMs = Math.max(0, state.overlayRemainingMs - dt);
+        const fill = document.querySelector('.autohide-fill');
+        const lbl = document.querySelector('.autohide-bar-wrap span');
+        if (fill && lbl) {
+          fill.style.width = `${(state.overlayRemainingMs / state.overlayTotalMs) * 100}%`;
+          lbl.textContent = `Auto-hide ${(state.overlayRemainingMs / 1000).toFixed(1)}s`;
+        }
+        if (state.overlayRemainingMs <= 0) {
+          state.overlayVisible = false;
+          render();
+        }
+      }
+
+      drawAllCanvases();
+      requestAnimationFrame(animationLoop);
+    }
+
+    setInterval(() => {
+      let dirty = false;
+      // Recording seconds
+      for (const camId of state.recordingCameraIds) {
+        state.recordingElapsed[camId] = (state.recordingElapsed[camId] || 0) + 1;
+        dirty = true;
+      }
+      // Cry priority 30s dwell expiry
+      if (state.cryPriorityCameraId && Date.now() >= state.cryPriorityUntilMs) {
+        const expCam = state.cryPriorityCameraId;
+        state.cryPriorityCameraId = null;
+        state.cryPriorityUntilMs = 0;
+        // If that camera was safety-promoted, also demonstrate auto-demotion on dwell/badge expiry if desired
+        if (state.promotedAlertCameraIds.includes(expCam)) {
+          state.promotedAlertCameraIds = state.promotedAlertCameraIds.filter(id => id !== expCam);
+          delete state.alertBadges[expCam];
+          ensureValidAudioTarget();
+          showToast(`${getCamera(expCam).name} safety pin expired → restored saved layout`);
+        }
+        dirty = true;
+      }
+      if (dirty) render();
+    }, 1000);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') {
+        if (state.screen === 'config') draftCancel();
+        else if (state.screen === 'immersive') goScreen('split');
+      } else if (e.key === 'o' || e.key === 'O') {
+        setOrientation(state.orientation === 'portrait' ? 'landscape' : 'portrait');
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMuteAll();
+      } else if ((e.key === 'v' || e.key === 'V') && state.screen === 'immersive') {
+        toggleOverlayReveal();
+      }
+    });
+
+    window.addEventListener('resize', syncImmersiveOverlayClearance);
+
+    // Boot
+    render();
+    requestAnimationFrame(animationLoop);
+  </script>
+</body>
+</html>

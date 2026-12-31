@@ -487,8 +487,10 @@ class ConfigBackupManager(
                 }
             }
 
-            // Update DataStore ONLY after Room transaction commits successfully
-            preferencesRepository.update { finalPreferences }
+            // Update DataStore ONLY after Room transaction commits successfully (preserving device-local grid layout)
+            preferencesRepository.update { existing ->
+                finalPreferences.copy(fullscreenGridConfig = existing.fullscreenGridConfig)
+            }
 
             ImportResult(
                 mode = mode,

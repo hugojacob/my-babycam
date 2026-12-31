@@ -103,6 +103,12 @@ class BabyCamE2eTest {
             .getString("e2eHostRequired")
             ?.equals("true", ignoreCase = true) == true
 
+    private val rtspPort: Int
+        get() = InstrumentationRegistry.getArguments()
+            .getString("babycamRtspPort")
+            ?.toIntOrNull()
+            ?: DEFAULT_RTSP_PORT
+
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .followRedirects(false)
@@ -267,8 +273,8 @@ class BabyCamE2eTest {
         val probe = probeResult.getOrThrow()
         assertEquals("profile_hd", probe.mainProfileToken)
         assertEquals("profile_sd", probe.subProfileToken)
-        assertEquals("rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_hd", probe.mainStreamUri)
-        assertEquals("rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_sd", probe.subStreamUri)
+        assertEquals("rtsp://$HOST_ALIAS:$rtspPort/cam1_hd", probe.mainStreamUri)
+        assertEquals("rtsp://$HOST_ALIAS:$rtspPort/cam1_sd", probe.subStreamUri)
         assertTrue("Expected PTZ supported", probe.ptzSupported)
         assertTrue("Expected ONVIF motion supported", probe.onvifMotionSupported)
 
@@ -404,8 +410,8 @@ class BabyCamE2eTest {
             onvifPort = MOCK_ONVIF_PORT,
             username = "",
             hasStoredPassword = false,
-            mainStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_hd",
-            subStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_sd"
+            mainStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_hd",
+            subStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_sd"
         )
         val cam1Hd = CameraConfig(
             id = "cam1_hd",
@@ -415,8 +421,8 @@ class BabyCamE2eTest {
             onvifPort = MOCK_ONVIF_PORT,
             username = "",
             hasStoredPassword = false,
-            mainStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_hd",
-            subStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_sd"
+            mainStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_hd",
+            subStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_sd"
         )
         val cam2Sd = CameraConfig(
             id = "cam2_sd",
@@ -426,8 +432,8 @@ class BabyCamE2eTest {
             onvifPort = MOCK_ONVIF_PORT,
             username = "",
             hasStoredPassword = false,
-            mainStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam2_sd",
-            subStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam2_sd"
+            mainStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam2_sd",
+            subStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam2_sd"
         )
 
         try {
@@ -620,8 +626,8 @@ class BabyCamE2eTest {
             onvifPort = MOCK_ONVIF_PORT,
             username = MOCK_USER,
             hasStoredPassword = true,
-            mainStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_hd",
-            subStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_sd",
+            mainStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_hd",
+            subStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam1_sd",
             mainProfileToken = "profile_hd",
             subProfileToken = "profile_sd",
             ptzSupported = true,
@@ -654,8 +660,8 @@ class BabyCamE2eTest {
                 onvifPort = MOCK_ONVIF_PORT_CAM2,
                 username = MOCK_USER,
                 hasStoredPassword = true,
-                mainStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam2_sd",
-                subStreamUri = "rtsp://$HOST_ALIAS:$RTSP_PORT/cam2_sd",
+                mainStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam2_sd",
+                subStreamUri = "rtsp://$HOST_ALIAS:$rtspPort/cam2_sd",
                 mainProfileToken = "profile_sd",
                 subProfileToken = "profile_sd",
                 ptzSupported = false,
@@ -713,17 +719,17 @@ class BabyCamE2eTest {
         val reachable = withContext(Dispatchers.IO) {
             runCatching {
                 Socket().use { socket ->
-                    socket.connect(InetSocketAddress(HOST_ALIAS, RTSP_PORT), 1_500)
+                    socket.connect(InetSocketAddress(HOST_ALIAS, rtspPort), 1_500)
                     true
                 }
             }.getOrDefault(false)
         }
         if (!reachable) {
             if (isHostRequired) {
-                fail("Host MediaMTX RTSP server is unreachable at $HOST_ALIAS:$RTSP_PORT")
+                fail("Host MediaMTX RTSP server is unreachable at $HOST_ALIAS:$rtspPort")
             } else {
                 assumeTrue(
-                    "Host MediaMTX RTSP server unreachable at $HOST_ALIAS:$RTSP_PORT (run ./tools/e2e/run_e2e_emulator.sh)",
+                    "Host MediaMTX RTSP server unreachable at $HOST_ALIAS:$rtspPort (run ./tools/e2e/run_e2e_emulator.sh)",
                     false
                 )
             }
@@ -745,7 +751,7 @@ class BabyCamE2eTest {
         private const val HOST_ALIAS = "10.0.2.2"
         private const val MOCK_ONVIF_PORT = 8088
         private const val MOCK_ONVIF_PORT_CAM2 = 8089
-        private const val RTSP_PORT = 8554
+        private const val DEFAULT_RTSP_PORT = 8554
         private const val MOCK_USER = "babycam"
         private const val MOCK_PASS = "secret123"
     }

@@ -15,6 +15,9 @@ import com.babycam.core.alerts.LayoutMode
 import com.babycam.core.alerts.MonitorLifecycleState
 import com.babycam.core.alerts.WakeAlertAction
 import com.babycam.core.model.AlertOutcome
+import com.babycam.core.model.FullscreenGridConfig
+import com.babycam.core.model.GridLayoutPreset
+import com.babycam.core.model.GridSlotConfig
 import com.babycam.core.model.RawTapoNotification
 import com.babycam.service.DebugAlertTestReceiver
 import java.time.Instant
@@ -278,5 +281,57 @@ class AlertCoordinatorTest {
             MonitorLifecycleState.SETTINGS_GUARD,
             container.alertCoordinator.state.value.lifecycleState
         )
+    }
+
+    @Test
+    fun immersiveGrid_streamsOnlyConfiguredVisibleSlots_andPromotesUnassignedAlertCamera() = runBlocking {
+        val now = Instant.parse("2026-12-30T22:00:00Z")
+        container.testClock.currentNow = now
+        container.alertCoordinator.onNotificationListenerConnected(now.toEpochMilli() - 1_000L)
+
+        // Configure 1-up immersive grid showing only cam_1 while cam_2 stays armed in background (E3)
+        container.userPreferencesRepository.update {
+            it.copy(
+                fullscreenGridConfig = FullscreenGridConfig(
+                    preset = GridLayoutPreset.SINGLE_1X1,
+                    slots = listOf(GridSlotConfig(0, "cam_1"))
+                )
+            )
+        }
+        container.isActivityStartedFlag = true
+        container.displayMonitor.handleDisplayStateTransition(android.view.Display.STATE_ON)
+        container.alertCoordinator.onActivityVisibleChanged(true)
+        container.alertCoordinator.dispatch(
+            WakeAlertAction.UserOpenManual(enabledCameraIds = listOf("cam_1", "cam_2"))
+        )
+        container.alertCoordinator.dispatch(
+            WakeAlertAction.UserSetImmersiveGrid(enabled = true, visibleGridCameraIds = listOf("cam_1"))
+        )
+        delay(80L)
+
+        // Only cam_1 should be streaming; unassigned cam_2 must NOT open an RTSP player
+        assertTrue(container.fakeStreamPlayerFactory.playersByCamera.containsKey("cam_1"))
+        assertTrue(
+            !container.fakeStreamPlayerFactory.playersByCamera.containsKey("cam_2") ||
+                container.fakeStreamPlayerFactory.playersByCamera.getValue("cam_2").stopAndReleaseCount > 0
+        )
+
+        // Unassigned cam_2 fires Baby Cry -> promoted into the immersive grid and starts streaming!
+        container.alertCoordinator.onTapoNotification(
+            RawTapoNotification(
+                key = "k-unassigned",
+                packageName = "com.tplink.iot",
+                postTimeMs = now.toEpochMilli(),
+                title = "Bedroom",
+                text = "Baby Crying",
+                bigText = null,
+                subText = null,
+                textLines = emptyList()
+            )
+        )
+        delay(80L)
+
+        assertEquals(listOf("cam_2"), container.alertCoordinator.state.value.promotedAlertCameraIds)
+        assertTrue(container.fakeStreamPlayerFactory.playersByCamera.containsKey("cam_2"))
     }
 }

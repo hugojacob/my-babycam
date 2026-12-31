@@ -16,6 +16,10 @@ import com.babycam.core.data.security.AndroidKeystoreCredentialVault
 import com.babycam.core.model.AlertLogEntry
 import com.babycam.core.model.AlertOutcome
 import com.babycam.core.model.CredentialReadResult
+import com.babycam.core.model.FullscreenGridConfig
+import com.babycam.core.model.GridLayoutPreset
+import com.babycam.core.model.GridSlotConfig
+import com.babycam.core.model.TileScaleMode
 import com.babycam.core.model.TriggerType
 import com.babycam.core.model.UserPreferences
 import java.io.File
@@ -294,6 +298,18 @@ class RoomRepositoriesTest {
     fun `DataStore user preferences round-trips all fields and clamps debounce`() = runTest {
         assertEquals(UserPreferences(), preferencesRepository.current())
 
+        val customGrid = FullscreenGridConfig(
+            preset = GridLayoutPreset.GRID_3_FOCUS,
+            slots = listOf(
+                GridSlotConfig(0, "cam-2"),
+                GridSlotConfig(1, "cam-1"),
+                GridSlotConfig(2, "cam-3"),
+                GridSlotConfig(3, null)
+            ),
+            tileScaleMode = TileScaleMode.FILL_CROP,
+            preferImmersiveOnSplit = true
+        )
+
         preferencesRepository.update { prefs ->
             prefs.copy(
                 monitoringEnabled = false,
@@ -303,7 +319,8 @@ class RoomRepositoriesTest {
                 defaultSplitAutoAudioCameraId = "cam-2",
                 alertLogMaxEntries = 250,
                 alertLogRetentionDays = 14,
-                logIgnoredTapoSummaries = true
+                logIgnoredTapoSummaries = true,
+                fullscreenGridConfig = customGrid
             )
         }
 
@@ -316,11 +333,19 @@ class RoomRepositoriesTest {
         assertEquals(250, updated.alertLogMaxEntries)
         assertEquals(14, updated.alertLogRetentionDays)
         assertTrue(updated.logIgnoredTapoSummaries)
+        assertEquals(customGrid, updated.fullscreenGridConfig)
 
         // Clearing nullable defaultSplitAutoAudioCameraId removes the preference cleanly
-        preferencesRepository.update { it.copy(defaultSplitAutoAudioCameraId = null, triggerDebounceSeconds = 0) }
+        preferencesRepository.update {
+            it.copy(
+                defaultSplitAutoAudioCameraId = null,
+                triggerDebounceSeconds = 0,
+                fullscreenGridConfig = FullscreenGridConfig()
+            )
+        }
         val cleared = preferencesRepository.current()
         assertNull(cleared.defaultSplitAutoAudioCameraId)
         assertEquals(1, cleared.triggerDebounceSeconds)
+        assertEquals(FullscreenGridConfig(), cleared.fullscreenGridConfig)
     }
 }

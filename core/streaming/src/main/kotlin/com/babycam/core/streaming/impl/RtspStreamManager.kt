@@ -77,11 +77,18 @@ class RtspStreamManager(
         }
     }
 
-    fun detachSurface(cameraId: String) {
-        surfaces.remove(cameraId)
+    fun detachSurface(cameraId: String, surfaceHandle: Any? = null) {
+        if (surfaceHandle != null) {
+            if (surfaces[cameraId] !== surfaceHandle) return
+            surfaces.remove(cameraId, surfaceHandle)
+        } else {
+            surfaces.remove(cameraId)
+        }
         val player = players[cameraId] ?: return
         runOnPlayerThread(player) {
-            player.detachSurface()
+            if (surfaceHandle == null || surfaces[cameraId] == null) {
+                player.detachSurface()
+            }
         }
     }
 

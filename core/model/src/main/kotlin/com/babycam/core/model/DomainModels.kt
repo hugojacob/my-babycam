@@ -123,6 +123,91 @@ data class AlertLogEntry(
     val rawTextLinesJson: String?
 )
 
+enum class GridLayoutPreset {
+    AUTO,
+    SINGLE_1X1,
+    SPLIT_2,
+    GRID_3_FOCUS,
+    GRID_2X2
+}
+
+enum class TileScaleMode {
+    FIT_LETTERBOX,
+    FILL_CROP
+}
+
+data class GridSlotConfig(
+    val slotIndex: Int,
+    val cameraId: String?
+)
+
+data class FullscreenGridConfig(
+    val preset: GridLayoutPreset = GridLayoutPreset.AUTO,
+    val slots: List<GridSlotConfig> = emptyList(),
+    val tileScaleMode: TileScaleMode = TileScaleMode.FIT_LETTERBOX,
+    val preferImmersiveOnSplit: Boolean = false
+) {
+    /**
+     * Normalizes slots to indices `0 until MAX_SLOTS`, removes unknown/disabled camera IDs,
+     * and deduplicates non-null camera IDs (retaining the first occurrence).
+     */
+    fun normalized(enabledCameraIds: Set<String>): FullscreenGridConfig {
+        if (slots.isEmpty()) return this
+        val byIndex = arrayOfNulls<String>(MAX_SLOTS)
+        val seen = HashSet<String>(MAX_SLOTS)
+        for (slot in slots.sortedBy { it.slotIndex }) {
+            if (slot.slotIndex !in 0 until MAX_SLOTS) continue
+            val id = slot.cameraId?.takeIf { it.isNotBlank() && it in enabledCameraIds }
+            if (id != null && seen.add(id)) {
+                byIndex[slot.slotIndex] = id
+            }
+        }
+        val normalizedSlots = List(MAX_SLOTS) { idx -> GridSlotConfig(idx, byIndex[idx]) }
+        return copy(slots = normalizedSlots)
+    }
+
+    /** Returns a length-[MAX_SLOTS] list of slot camera IDs (filling missing entries with null). */
+    fun paddedSlotIds(): List<String?> {
+        val array = arrayOfNulls<String>(MAX_SLOTS)
+        for (slot in slots) {
+            if (slot.slotIndex in 0 until MAX_SLOTS) {
+                array[slot.slotIndex] = slot.cameraId?.takeIf { it.isNotBlank() }
+            }
+        }
+        return array.toList()
+    }
+
+    /** Assigns [cameraId] to [slotIndex], atomically swapping if [cameraId] already occupies another slot. */
+    fun assignSlot(slotIndex: Int, cameraId: String?): FullscreenGridConfig {
+        if (slotIndex !in 0 until MAX_SLOTS) return this
+        val mutable = paddedSlotIds().toMutableList()
+        val normalizedId = cameraId?.takeIf { it.isNotBlank() }
+        val previous = mutable[slotIndex]
+        if (normalizedId != null) {
+            val existingIdx = mutable.indexOf(normalizedId)
+            if (existingIdx != -1 && existingIdx != slotIndex) {
+                mutable[existingIdx] = previous
+            }
+        }
+        mutable[slotIndex] = normalizedId
+        return copy(slots = mutable.mapIndexed { idx, id -> GridSlotConfig(idx, id) })
+    }
+
+    /** Atomically swaps the camera assignments of [indexA] and [indexB]. */
+    fun swapSlots(indexA: Int, indexB: Int): FullscreenGridConfig {
+        if (indexA !in 0 until MAX_SLOTS || indexB !in 0 until MAX_SLOTS || indexA == indexB) return this
+        val mutable = paddedSlotIds().toMutableList()
+        val tmp = mutable[indexA]
+        mutable[indexA] = mutable[indexB]
+        mutable[indexB] = tmp
+        return copy(slots = mutable.mapIndexed { idx, id -> GridSlotConfig(idx, id) })
+    }
+
+    companion object {
+        const val MAX_SLOTS = 4
+    }
+}
+
 data class UserPreferences(
     val monitoringEnabled: Boolean = true,
     val tapoPackageName: String = "com.tplink.iot",
@@ -131,5 +216,6 @@ data class UserPreferences(
     val defaultSplitAutoAudioCameraId: String? = null,
     val alertLogMaxEntries: Int = 500,
     val alertLogRetentionDays: Int = 30,
-    val logIgnoredTapoSummaries: Boolean = false
+    val logIgnoredTapoSummaries: Boolean = false,
+    val fullscreenGridConfig: FullscreenGridConfig = FullscreenGridConfig()
 )

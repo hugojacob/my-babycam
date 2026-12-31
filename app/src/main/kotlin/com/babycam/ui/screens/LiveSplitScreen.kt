@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -98,9 +99,13 @@ fun LiveSplitScreen(
     onRetryTile: (String) -> Unit,
     onAttachSurface: (String, TextureView) -> Unit,
     onDetachSurface: (String) -> Unit,
+    onDetachSurfaceHandle: ((String, TextureView) -> Unit)? = null,
     onVisibleCameraIdsChanged: (Set<String>?) -> Unit,
     onNavigateLog: () -> Unit,
     onNavigateSettings: () -> Unit,
+    onEnterImmersiveGrid: () -> Unit = {},
+    onOpenGridConfig: () -> Unit = {},
+    showGridControls: Boolean = true,
     renderVideoSurface: Boolean = true
 ) {
     val cameras = uiState.splitOrderedCameras
@@ -153,6 +158,20 @@ fun LiveSplitScreen(
                     )
                 },
                 actions = {
+                    if (showGridControls && cameras.isNotEmpty()) {
+                        IconButton(
+                            onClick = onOpenGridConfig,
+                            modifier = Modifier.testTag("split_configure_grid_button")
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = "Configure grid")
+                        }
+                        IconButton(
+                            onClick = onEnterImmersiveGrid,
+                            modifier = Modifier.testTag("split_fullscreen_grid_button")
+                        ) {
+                            Icon(Icons.Rounded.Fullscreen, contentDescription = "Fullscreen grid")
+                        }
+                    }
                     IconButton(
                         onClick = onToggleMute,
                         modifier = Modifier.testTag("split_mute_button")
@@ -225,7 +244,13 @@ fun LiveSplitScreen(
                     onCycleQuality = { onCycleQuality(cam.id) },
                     onRetry = { onRetryTile(cam.id) },
                     onAttachSurface = { tv -> onAttachSurface(cam.id, tv) },
-                    onDetachSurface = { onDetachSurface(cam.id) }
+                    onDetachSurface = { tv ->
+                        if (onDetachSurfaceHandle != null && tv != null) {
+                            onDetachSurfaceHandle(cam.id, tv)
+                        } else {
+                            onDetachSurface(cam.id)
+                        }
+                    }
                 )
             }
         }
@@ -249,7 +274,7 @@ private fun SplitCameraTile(
     onCycleQuality: () -> Unit,
     onRetry: () -> Unit,
     onAttachSurface: (TextureView) -> Unit,
-    onDetachSurface: () -> Unit
+    onDetachSurface: (TextureView?) -> Unit
 ) {
     val isAlerting = alertInfo != null
     OutlinedCard(
@@ -274,9 +299,11 @@ private fun SplitCameraTile(
                 .background(Color.Black)
         ) {
             if (renderVideoSurface) {
+                val heldViewRef = remember(camera.id) { arrayOfNulls<TextureView>(1) }
                 AndroidView(
                     factory = { ctx ->
                         TextureView(ctx).also { tv ->
+                            heldViewRef[0] = tv
                             onAttachSurface(tv)
                         }
                     },
@@ -284,7 +311,8 @@ private fun SplitCameraTile(
                 )
                 DisposableEffect(camera.id) {
                     onDispose {
-                        onDetachSurface()
+                        onDetachSurface(heldViewRef[0])
+                        heldViewRef[0] = null
                     }
                 }
             }
