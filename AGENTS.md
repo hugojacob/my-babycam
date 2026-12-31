@@ -103,9 +103,13 @@ Every PR must preserve all of the following invariants:
 
 ---
 
-## 5. Required Verification Before Opening / Updating a PR
+## 5. Mandatory Local Verification Before Pushing to a PR
 
-Run the verification suite matching your change (or the Docker `test-runner` for Linux parity with CI):
+> **MANDATORY RULE:** Always run the tests and verification checks **locally** and confirm they pass **before** running `git push` to open or update a Pull Request. Never push untested commits and rely on GitHub Actions CI to catch compilation, test, lint, Roborazzi, or APK isolation failures.
+
+Before every `git push` to a PR branch:
+
+1. **Always run the full local Gradle test, visual, lint, and APK suite** (or the Docker `test-runner` for Linux parity with CI):
 
 ```bash
 # Unit, Robolectric, Roborazzi golden checks, Lint, and Debug + Release APKs
@@ -114,7 +118,11 @@ Run the verification suite matching your change (or the Docker `test-runner` for
 
 # R2 APK isolation check on both Debug and Release APKs
 ./tools/verify_apk_isolation.sh
+```
 
+2. **When touching streaming, ONVIF, alert/wake flows, navigation, UI, or E2E/Docker tooling**, also run the local E2E emulator suite (and/or Dockerized `test-runner`):
+
+```bash
 # Dockerized verification (matches GitHub Actions CI)
 docker compose -f docker/docker-compose.yml run --rm test-runner
 
@@ -122,5 +130,6 @@ docker compose -f docker/docker-compose.yml run --rm test-runner
 ./tools/e2e/run_e2e_emulator.sh
 ```
 
+- If a specific check genuinely cannot be run in the local environment (for example, no Android emulator or `/dev/kvm` available), explicitly state which local check was skipped and why in the PR description.
 - Keep both **Debug** and **Release** APK builds green in `.github/workflows/ci.yml`.
-- If you intentionally change UI layout/styling and Roborazzi fails, re-record goldens (`./gradlew :app:recordRoborazziDebug`) and inspect the visual diffs before committing.
+- If you intentionally change UI layout/styling and Roborazzi fails, re-record goldens (`./gradlew :app:recordRoborazziDebug`) and inspect the visual diffs before committing and pushing.
