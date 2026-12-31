@@ -15,6 +15,8 @@ import com.babycam.TestAppContainer
 import com.babycam.core.alerts.MonitorLifecycleState
 import com.babycam.core.alerts.WakeAlertAction
 import com.babycam.core.model.UserPreferences
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,50 +44,53 @@ class DisplayMonitorTest {
     fun edgeTriggeredDefaultDisplayOnly_ignoresNonDefaultAndInitialWakeTransition() = runBlocking {
         var screenOffCount = 0
         var watchdogCount = 0
+        val monitorScope = kotlinx.coroutines.CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)
         val monitor = DisplayMonitor(
             context = app,
-            applicationScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            applicationScope = monitorScope,
             onScreenOffDetected = { screenOffCount++ },
             onWakeWatchdogExpired = { watchdogCount++ },
             wakeWatchdogTimeoutMs = 50L
         )
+        try {
+            // Initial STATE_OFF -> STATE_ON must NOT trigger screen off
+            monitor.handleDisplayStateTransition(Display.STATE_OFF)
+            assertFalse(monitor.isDisplayOn.value)
+            assertEquals(0, screenOffCount)
 
-        // Initial STATE_OFF -> STATE_ON must NOT trigger screen off
-        monitor.handleDisplayStateTransition(Display.STATE_OFF)
-        assertFalse(monitor.isDisplayOn.value)
-        assertEquals(0, screenOffCount)
+            monitor.handleDisplayStateTransition(Display.STATE_ON)
+            assertTrue(monitor.isDisplayOn.value)
+            assertEquals(0, screenOffCount)
 
-        monitor.handleDisplayStateTransition(Display.STATE_ON)
-        assertTrue(monitor.isDisplayOn.value)
-        assertEquals(0, screenOffCount)
+            // STATE_ON -> STATE_OFF fires screenOffDetected
+            monitor.handleDisplayStateTransition(Display.STATE_OFF)
+            assertFalse(monitor.isDisplayOn.value)
+            assertEquals(1, screenOffCount)
 
-        // STATE_ON -> STATE_OFF fires screenOffDetected
-        monitor.handleDisplayStateTransition(Display.STATE_OFF)
-        assertFalse(monitor.isDisplayOn.value)
-        assertEquals(1, screenOffCount)
+            // Repeated STATE_OFF -> STATE_DOZE does NOT re-fire
+            monitor.handleDisplayStateTransition(Display.STATE_DOZE)
+            assertEquals(1, screenOffCount)
 
-        // Repeated STATE_OFF -> STATE_DOZE does NOT re-fire
-        monitor.handleDisplayStateTransition(Display.STATE_DOZE)
-        assertEquals(1, screenOffCount)
+            // Wake watchdog expires if STATE_ON never arrives
+            val defaultDisplay = app.getSystemService(DisplayManager::class.java)
+                .getDisplay(Display.DEFAULT_DISPLAY)
+            Shadows.shadowOf(defaultDisplay).setState(Display.STATE_OFF)
+            monitor.startWakeWatchdog()
+            delay(80L)
+            assertEquals(1, watchdogCount)
 
-        // Wake watchdog expires if STATE_ON never arrives
-        val defaultDisplay = app.getSystemService(DisplayManager::class.java)
-            .getDisplay(Display.DEFAULT_DISPLAY)
-        Shadows.shadowOf(defaultDisplay).setState(Display.STATE_OFF)
-        monitor.startWakeWatchdog()
-        delay(80L)
-        assertEquals(1, watchdogCount)
-
-        // Wake watchdog cancels if STATE_ON arrives before timeout
-        Shadows.shadowOf(defaultDisplay).setState(Display.STATE_OFF)
-        monitor.startWakeWatchdog()
-        Shadows.shadowOf(defaultDisplay).setState(Display.STATE_ON)
-        monitor.handleDisplayStateTransition(Display.STATE_ON)
-        delay(80L)
-        assertEquals(1, watchdogCount)
-
-        monitor.stop()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+            // Wake watchdog cancels if STATE_ON arrives before timeout
+            Shadows.shadowOf(defaultDisplay).setState(Display.STATE_OFF)
+            monitor.startWakeWatchdog()
+            Shadows.shadowOf(defaultDisplay).setState(Display.STATE_ON)
+            monitor.handleDisplayStateTransition(Display.STATE_ON)
+            delay(80L)
+            assertEquals(1, watchdogCount)
+        } finally {
+            monitor.stop()
+            monitorScope.cancel()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
     }
 
     @Test
@@ -129,7 +134,7 @@ class DisplayMonitorTest {
         )
         assertEquals(listOf(77L), finished)
 
-        container.displayMonitor.stop()
+        container.close()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 }

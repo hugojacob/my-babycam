@@ -24,6 +24,7 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,6 +76,11 @@ class TapoNotificationListenerServiceTest {
         }
         shadowNls = Shadows.shadowOf(service) as ShadowNotificationListenerService
         rebindCalls.clear()
+    }
+
+    @After
+    fun tearDown() {
+        container.close()
     }
 
     @Test

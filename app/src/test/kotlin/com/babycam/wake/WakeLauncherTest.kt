@@ -20,8 +20,10 @@ import com.babycam.core.alerts.MonitorLifecycleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -44,22 +46,36 @@ class WakeLauncherTest {
     private lateinit var powerManager: PowerManager
     private lateinit var notificationManager: NotificationManager
     private lateinit var monotonicClock: MutableMonotonicClock
+    private val createdScopes = mutableListOf<CoroutineScope>()
+    private val createdContainers = mutableListOf<TestAppContainer>()
+
+    private fun newTestScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { createdScopes.add(it) }
 
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         monotonicClock = MutableMonotonicClock()
-        app.overrideContainerForTesting(TestAppContainer(app))
+        val defaultContainer = TestAppContainer(app).also { createdContainers.add(it) }
+        app.overrideContainerForTesting(defaultContainer)
         powerManager = app.getSystemService(Context.POWER_SERVICE) as PowerManager
         notificationManager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ShadowPowerManager.reset()
+    }
+
+    @After
+    fun tearDown() {
+        createdScopes.forEach { it.cancel() }
+        createdScopes.clear()
+        createdContainers.forEach { it.close() }
+        createdContainers.clear()
     }
 
     @Test
     fun ensureWakeChannel_createsSilentHighImportanceChannel_andNeverMutatesBrightnessOrKeepScreenOn() {
         val launcher = WakeLauncher(
             context = app,
-            applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            applicationScope = newTestScope(),
             monotonicClock = monotonicClock,
             isActivityStartedProvider = { false },
             ioDispatcher = Dispatchers.Unconfined
@@ -88,7 +104,7 @@ class WakeLauncherTest {
         var activityStarted = false
         val launcher = WakeLauncher(
             context = app,
-            applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            applicationScope = newTestScope(),
             monotonicClock = monotonicClock,
             isActivityStartedProvider = { activityStarted },
             fullScreenWatchdogDelayMs = 60L,
@@ -125,7 +141,7 @@ class WakeLauncherTest {
 
         val launcher = WakeLauncher(
             context = app,
-            applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            applicationScope = newTestScope(),
             monotonicClock = monotonicClock,
             isActivityStartedProvider = { false },
             fullScreenWatchdogDelayMs = 40L,
@@ -181,7 +197,7 @@ class WakeLauncherTest {
             context = app,
             mainDispatcher = Dispatchers.Unconfined,
             missingCriticalSetup = true
-        )
+        ).also { createdContainers.add(it) }
         app.overrideContainerForTesting(testContainer)
 
         val spoofedIntent = Intent(app, MonitorActivity::class.java).apply {

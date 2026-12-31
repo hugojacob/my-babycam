@@ -17,6 +17,7 @@ import com.babycam.di.AppContainer
 import com.babycam.di.DefaultAppContainer
 import java.util.Collections
 import java.util.IdentityHashMap
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class BabyCamApplication : Application() {
@@ -53,8 +54,21 @@ class BabyCamApplication : Application() {
         registerDebugReceiverIfDebuggable()
     }
 
+    override fun onTerminate() {
+        _container?.let { current ->
+            current.displayMonitor.stop()
+            current.applicationScope.cancel()
+        }
+        super.onTerminate()
+    }
+
     @VisibleForTesting
     internal fun overrideContainerForTesting(testContainer: AppContainer) {
+        val previous = _container
+        if (previous != null && previous !== testContainer) {
+            previous.displayMonitor.stop()
+            previous.applicationScope.cancel()
+        }
         _container = testContainer
     }
 

@@ -132,6 +132,7 @@ class BabyCamRobolectricUiTests {
 
     @After
     fun tearDown() {
+        container.close()
         Dispatchers.resetMain()
     }
 

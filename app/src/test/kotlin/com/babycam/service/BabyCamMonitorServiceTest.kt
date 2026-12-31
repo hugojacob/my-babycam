@@ -97,6 +97,7 @@ class BabyCamMonitorServiceTest {
 
         controller.destroy()
         assertFalse(service.isHoldingWifiLock())
+        container.close()
     }
 
     @Test
@@ -131,6 +132,7 @@ class BabyCamMonitorServiceTest {
         assertFalse(service.isHoldingCpuWakeLock())
         assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
         controller.destroy()
+        container.close()
     }
 
     @Test

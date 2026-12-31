@@ -101,6 +101,7 @@ class PtzControllerTest {
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
         assertTrue(bodies.any { it.contains("ContinuousMove") && !it.contains("<tptz:Timeout>") })
         assertTrue(bodies.any { it.contains("<tptz:Stop") })
+        container.close()
     }
 
     @Test
@@ -146,6 +147,7 @@ class PtzControllerTest {
         }
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
         assertTrue(bodies.last().contains("<tptz:Stop"))
+        container.close()
     }
 
     private suspend fun awaitCondition(timeoutMs: Long, predicate: suspend () -> Boolean) {
