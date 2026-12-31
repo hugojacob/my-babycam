@@ -71,12 +71,18 @@ class PtzControllerTest {
 
         // Valid joystick deflection triggers ContinuousMove + Timeout fallback persistence
         container.ptzController.onJoystickMove("cam_1", 0.8f, 0.0f)
-        delay(60L)
+        awaitCondition(timeoutMs = 3_000L) {
+            container.cameraRepository.getById("cam_1")?.ptzTimeoutSupported == false &&
+                container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true
+        }
         assertFalse(container.cameraRepository.getById("cam_1")!!.ptzTimeoutSupported)
         assertTrue(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
 
         // Dead-man watchdog (250 ms in TestAppContainer) fires Stop automatically
-        delay(320L)
+        awaitCondition(timeoutMs = 3_000L) {
+            container.ptzController.ptzStatus.value["cam_1"]?.isMoving != true &&
+                mockWebServer.requestCount >= 3
+        }
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
 
         val bodies = buildList {
@@ -109,11 +115,16 @@ class PtzControllerTest {
         container.fakeCredentialVault.savePassword("cam_1", "secret")
 
         container.ptzController.onJoystickMove("cam_1", -0.9f, 0.5f)
-        delay(50L)
+        awaitCondition(timeoutMs = 3_000L) {
+            container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true
+        }
         assertTrue(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
 
         container.ptzController.onWindowFocusLost()
-        delay(50L)
+        awaitCondition(timeoutMs = 3_000L) {
+            container.ptzController.ptzStatus.value["cam_1"]?.isMoving != true &&
+                mockWebServer.requestCount >= 2
+        }
         assertFalse(container.ptzController.ptzStatus.value["cam_1"]?.isMoving == true)
 
         val lastReq = buildList {
@@ -122,6 +133,14 @@ class PtzControllerTest {
             }
         }.last()
         assertTrue(lastReq.contains("<tptz:Stop"))
+    }
+
+    private suspend fun awaitCondition(timeoutMs: Long, predicate: suspend () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            if (predicate()) return
+            delay(20L)
+        }
     }
 
     private fun assertEquals(expected: Int, actual: Int) {
