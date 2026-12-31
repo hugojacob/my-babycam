@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 """
 Host-only Mock ONVIF Camera Server for BabyCam E2E verification.
 Standard-library Python 3 HTTP server (ThreadingHTTPServer) supporting:

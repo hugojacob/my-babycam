@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 # BabyCam ProGuard / R8 keep rules (reserved for release builds when minification is enabled)
 
 # Keep kotlinx.serialization serializers & Nav3 keys

@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1.7
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 
 # =============================================================================
 # BabyCam Multi-Stage Testing Infrastructure Dockerfile (Option A)

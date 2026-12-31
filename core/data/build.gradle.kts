@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 import java.io.File
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.PathSensitive

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 Hugo Drumond Jacob
+  SPDX-License-Identifier: MIT
+-->
 <resources>
 
     <style name="Theme.BabyCam" parent="android:Theme.Material.Light.NoActionBar" />

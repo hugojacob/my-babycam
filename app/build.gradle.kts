@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)

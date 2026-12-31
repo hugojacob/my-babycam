@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 services:
   # ---------------------------------------------------------------------------
   # 1. Default Unit, Robolectric, Roborazzi, Lint, JaCoCo & Debug/Release APKs
