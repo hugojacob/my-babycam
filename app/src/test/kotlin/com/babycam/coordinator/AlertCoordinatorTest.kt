@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.coordinator
 
 import android.content.Intent
@@ -17,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -49,6 +55,11 @@ class AlertCoordinatorTest {
             )
         )
         app.overrideContainerForTesting(container)
+    }
+
+    @After
+    fun tearDown() {
+        container.close()
     }
 
     @Test

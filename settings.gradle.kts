@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 pluginManagement {
   repositories {
     google {

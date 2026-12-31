@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.core.streaming
 
 import com.babycam.core.model.ResolvedStreamTier

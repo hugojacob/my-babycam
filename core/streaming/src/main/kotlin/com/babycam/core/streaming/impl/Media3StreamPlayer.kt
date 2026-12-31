@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.core.streaming.impl
 
 import android.content.Context
@@ -269,6 +274,7 @@ class Media3StreamPlayer(
             val rawMessage = listOfNotNull(
                 error.message?.takeIf { it.isNotBlank() },
                 error.cause?.message?.takeIf { it.isNotBlank() }
+                    ?: error.cause?.javaClass?.simpleName?.takeIf { it.isNotBlank() }
             ).distinct().joinToString(": ").ifEmpty { "Playback error (${error.errorCodeName})" }
             val redacted = LogSanitizer.redact(rawMessage)
             val diagnosticMessage = if (redacted.contains("401")) {

@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.core.streaming.impl
 
 import android.os.Looper
@@ -50,6 +55,8 @@ class RtspStreamManager(
     private val surfaces = ConcurrentHashMap<String, Any>()
     private val lockedTierByCamera = ConcurrentHashMap<String, ResolvedStreamTier>()
     private val lastPlaybackRequest = ConcurrentHashMap<String, PlaybackRequest>()
+    private val brokenSubStreamCameras = ConcurrentHashMap.newKeySet<String>()
+    private val mainFallbackUriByCamera = ConcurrentHashMap<String, String>()
 
     private val _diagnosticsByCamera = MutableStateFlow<Map<String, PlayerDiagnostics>>(emptyMap())
     val diagnosticsByCamera: StateFlow<Map<String, PlayerDiagnostics>> = _diagnosticsByCamera.asStateFlow()
@@ -144,16 +151,37 @@ class RtspStreamManager(
                 var startedNewCount = 0
                 for (cameraId in desiredIds) {
                     val camera = cameraById[cameraId] ?: continue
-                    val targetTier = resolveTier(
+                    val resolvedTier = resolveTier(
                         cameraId = cameraId,
                         override = qualityOverrides[cameraId] ?: StreamQualityMode.AUTO,
                         layoutModeIsFullscreen = layoutModeIsFullscreen
                     )
+                    val targetTier = if (
+                        resolvedTier == ResolvedStreamTier.SD_SUB &&
+                        cameraId in brokenSubStreamCameras &&
+                        camera.mainStreamUri.isNotBlank()
+                    ) {
+                        ResolvedStreamTier.HD_MAIN
+                    } else {
+                        resolvedTier
+                    }
                     val baseUri = when (targetTier) {
                         ResolvedStreamTier.HD_MAIN -> camera.mainStreamUri.ifBlank { camera.subStreamUri }
                         ResolvedStreamTier.SD_SUB -> camera.subStreamUri.ifBlank { camera.mainStreamUri }
                     }
                     val password = passwords[cameraId].orEmpty()
+                    if (camera.mainStreamUri.isNotBlank() && camera.mainStreamUri != camera.subStreamUri) {
+                        RtspUriSigner.sign(
+                            baseUri = camera.mainStreamUri,
+                            username = camera.username,
+                            password = password,
+                            lanPolicy = lanPolicy
+                        ).getOrNull()?.let { signedMain ->
+                            mainFallbackUriByCamera[cameraId] = signedMain
+                        }
+                    } else {
+                        mainFallbackUriByCamera.remove(cameraId)
+                    }
                     val signedUriResult = RtspUriSigner.sign(
                         baseUri = baseUri,
                         username = camera.username,
@@ -197,6 +225,7 @@ class RtspStreamManager(
                                         current
                                     }
                                 }
+                                maybeFallbackBrokenSubStream(cameraId, created, diag)
                             }
                         }
                         val request = PlaybackRequest(signedUri = signedUri, tier = targetTier)
@@ -298,6 +327,47 @@ class RtspStreamManager(
         }
 
     internal fun activeRecordingCameraIds(): Set<String> = lockedTierByCamera.keys.toSet()
+
+    private fun maybeFallbackBrokenSubStream(
+        cameraId: String,
+        player: StreamPlayer,
+        diag: PlayerDiagnostics
+    ) {
+        if (players[cameraId] !== player) return
+        if (diag.activeTier != ResolvedStreamTier.SD_SUB) return
+        if (lockedTierByCamera.containsKey(cameraId)) return
+        val err = diag.lastError ?: return
+        val isUnsupportedSubError = err.contains("NullPointerException", ignoreCase = true) ||
+            err.contains("Unexpected runtime error", ignoreCase = true) ||
+            err.contains("Unsupported", ignoreCase = true) ||
+            err.contains("ParserException", ignoreCase = true)
+        if (!isUnsupportedSubError) return
+
+        val fallbackMainUri = mainFallbackUriByCamera[cameraId] ?: return
+        if (!brokenSubStreamCameras.add(cameraId)) return
+
+        val audioPolicy = audioFocusController.computeAssignments(
+            cameraIds = players.keys,
+            activeAudioCameraId = lastActiveAudioCameraId,
+            isMuted = lastIsMuted,
+            recordingCameraIds = lockedTierByCamera.keys
+        )[cameraId] ?: AudioTilePolicy(audioTrackEnabled = false, muted = true)
+
+        lastPlaybackRequest[cameraId] = PlaybackRequest(
+            signedUri = fallbackMainUri,
+            tier = ResolvedStreamTier.HD_MAIN
+        )
+        runOnPlayerThread(player) {
+            if (players[cameraId] === player) {
+                player.play(
+                    uri = fallbackMainUri,
+                    tier = ResolvedStreamTier.HD_MAIN,
+                    audioEnabled = audioPolicy.audioTrackEnabled,
+                    muted = audioPolicy.muted
+                )
+            }
+        }
+    }
 
     private fun resolveTier(
         cameraId: String,

@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.ui.viewmodels
 
 import android.net.Uri
@@ -64,6 +69,7 @@ class ViewModelsUnitTest {
 
     @After
     fun tearDown() {
+        container.close()
         Dispatchers.resetMain()
     }
 
@@ -438,49 +444,53 @@ class ViewModelsUnitTest {
             initialCameras = cams,
             initialSchedules = cams.map { TestAppContainer.defaultAllDaySchedule(it.id) }
         )
-        testC.isActivityStartedFlag = true
-        testC.displayMonitor.handleDisplayStateTransition(android.view.Display.STATE_ON)
+        try {
+            testC.isActivityStartedFlag = true
+            testC.displayMonitor.handleDisplayStateTransition(android.view.Display.STATE_ON)
 
-        val vm = LiveMonitorViewModel(
-            alertCoordinator = testC.alertCoordinator,
-            cameraRepository = testC.cameraRepository,
-            userPreferencesRepository = testC.userPreferencesRepository,
-            rtspStreamManager = testC.rtspStreamManager,
-            mediaCaptureManager = testC.mediaCaptureManager,
-            ptzController = testC.ptzController,
-            monotonicClock = testC.monotonicClock
-        )
-
-        testC.alertCoordinator.onActivityVisibleChanged(true)
-        testC.alertCoordinator.dispatch(
-            WakeAlertAction.UserOpenManual(enabledCameraIds = cams.map { it.id })
-        )
-        testC.alertCoordinator.dispatch(
-            WakeAlertAction.AlertEligible(
-                cameraId = "cam_7",
-                triggerType = TriggerType.TAPO_BABY_CRY,
-                enabledCameraIds = cams.map { it.id }
+            val vm = LiveMonitorViewModel(
+                alertCoordinator = testC.alertCoordinator,
+                cameraRepository = testC.cameraRepository,
+                userPreferencesRepository = testC.userPreferencesRepository,
+                rtspStreamManager = testC.rtspStreamManager,
+                mediaCaptureManager = testC.mediaCaptureManager,
+                ptzController = testC.ptzController,
+                monotonicClock = testC.monotonicClock
             )
-        )
-        delay(80L)
 
-        val state = vm.uiState.first { it.splitOrderedCameras.size == 7 }
-        assertEquals(LayoutMode.SPLIT, state.wakeState.layoutMode)
-        // Alerting cam_7 pinned to top of >6 split grid!
-        assertEquals("cam_7", state.splitOrderedCameras.first().id)
+            testC.alertCoordinator.onActivityVisibleChanged(true)
+            testC.alertCoordinator.dispatch(
+                WakeAlertAction.UserOpenManual(enabledCameraIds = cams.map { it.id })
+            )
+            testC.alertCoordinator.dispatch(
+                WakeAlertAction.AlertEligible(
+                    cameraId = "cam_7",
+                    triggerType = TriggerType.TAPO_BABY_CRY,
+                    enabledCameraIds = cams.map { it.id }
+                )
+            )
+            delay(80L)
 
-        // Quality cycle works when not recording
-        vm.cycleQualityOverride("cam_7")
-        delay(30L)
-        assertEquals(StreamQualityMode.FORCED_SD, vm.uiState.value.wakeState.qualityOverrides["cam_7"])
+            val state = vm.uiState.first { it.splitOrderedCameras.size == 7 }
+            assertEquals(LayoutMode.SPLIT, state.wakeState.layoutMode)
+            // Alerting cam_7 pinned to top of >6 split grid!
+            assertEquals("cam_7", state.splitOrderedCameras.first().id)
 
-        // While recording, tier is locked and cycleQualityOverride emits lock message instead of changing tier
-        testC.mediaCaptureManager.startRecording("cam_7", "Cam 7")
-        delay(50L)
-        vm.cycleQualityOverride("cam_7")
-        delay(30L)
-        assertEquals(StreamQualityMode.FORCED_SD, vm.uiState.value.wakeState.qualityOverrides["cam_7"])
-        assertEquals("Quality locked while recording", vm.uiState.value.statusMessage)
+            // Quality cycle works when not recording
+            vm.cycleQualityOverride("cam_7")
+            delay(30L)
+            assertEquals(StreamQualityMode.FORCED_SD, vm.uiState.value.wakeState.qualityOverrides["cam_7"])
+
+            // While recording, tier is locked and cycleQualityOverride emits lock message instead of changing tier
+            testC.mediaCaptureManager.startRecording("cam_7", "Cam 7")
+            delay(50L)
+            vm.cycleQualityOverride("cam_7")
+            delay(30L)
+            assertEquals(StreamQualityMode.FORCED_SD, vm.uiState.value.wakeState.qualityOverrides["cam_7"])
+            assertEquals("Quality locked while recording", vm.uiState.value.statusMessage)
+        } finally {
+            testC.close()
+        }
     }
 
     @Test
@@ -508,55 +518,59 @@ class ViewModelsUnitTest {
             initialCameras = cams,
             initialSchedules = schedules
         )
-        testC.testMonotonicClock.elapsedMs = 25_000L
-        testC.alertCoordinator.updatePullPointHealth("cam_a", PullPointHealth.Connected(lastPollElapsedMs = 20_000L))
-        testC.alertCoordinator.updatePullPointHealth("cam_b", PullPointHealth.Reconnecting(attempt = 3, reason = "timeout"))
-        testC.alertCoordinator.updatePullPointHealth("cam_unsup", PullPointHealth.Unsupported("ActionNotSupported"))
-        testC.alertCoordinator.updatePullPointHealth("cam_auth", PullPointHealth.AuthOrClockError("401"))
-        testC.alertCoordinator.updatePullPointHealth("cam_paused", PullPointHealth.Paused)
+        try {
+            testC.testMonotonicClock.elapsedMs = 25_000L
+            testC.alertCoordinator.updatePullPointHealth("cam_a", PullPointHealth.Connected(lastPollElapsedMs = 20_000L))
+            testC.alertCoordinator.updatePullPointHealth("cam_b", PullPointHealth.Reconnecting(attempt = 3, reason = "timeout"))
+            testC.alertCoordinator.updatePullPointHealth("cam_unsup", PullPointHealth.Unsupported("ActionNotSupported"))
+            testC.alertCoordinator.updatePullPointHealth("cam_auth", PullPointHealth.AuthOrClockError("401"))
+            testC.alertCoordinator.updatePullPointHealth("cam_paused", PullPointHealth.Paused)
 
-        val vm = CameraListViewModel(
-            cameraRepository = testC.cameraRepository,
-            scheduleRepository = testC.scheduleRepository,
-            alertCoordinator = testC.alertCoordinator,
-            monotonicClock = testC.monotonicClock
-        )
+            val vm = CameraListViewModel(
+                cameraRepository = testC.cameraRepository,
+                scheduleRepository = testC.scheduleRepository,
+                alertCoordinator = testC.alertCoordinator,
+                monotonicClock = testC.monotonicClock
+            )
 
-        val state = vm.uiState.first { it.cameras.size == cams.size }
-        // Sort order respected: cam_a (1) before cam_b (2)
-        assertEquals(listOf("cam_a", "cam_b", "cam_disabled", "cam_reentry", "cam_cry_only", "cam_unsup", "cam_auth", "cam_paused"), state.cameras.map { it.camera.id })
+            val state = vm.uiState.first { it.cameras.size == cams.size }
+            // Sort order respected: cam_a (1) before cam_b (2)
+            assertEquals(listOf("cam_a", "cam_b", "cam_disabled", "cam_reentry", "cam_cry_only", "cam_unsup", "cam_auth", "cam_paused"), state.cameras.map { it.camera.id })
 
-        val byId = state.cameras.associateBy { it.camera.id }
-        assertEquals("Motion alerts: Active (5s ago)", byId.getValue("cam_a").health.label)
-        assertTrue(byId.getValue("cam_a").health.isHealthy)
+            val byId = state.cameras.associateBy { it.camera.id }
+            assertEquals("Motion alerts: Active (5s ago)", byId.getValue("cam_a").health.label)
+            assertTrue(byId.getValue("cam_a").health.isHealthy)
 
-        assertEquals("Motion alerts: Reconnecting (#3)", byId.getValue("cam_b").health.label)
-        assertFalse(byId.getValue("cam_b").health.isHealthy)
+            assertEquals("Motion alerts: Reconnecting (#3)", byId.getValue("cam_b").health.label)
+            assertFalse(byId.getValue("cam_b").health.isHealthy)
 
-        assertEquals("Camera disabled", byId.getValue("cam_disabled").health.label)
-        assertFalse(byId.getValue("cam_disabled").health.isHealthy)
+            assertEquals("Camera disabled", byId.getValue("cam_disabled").health.label)
+            assertFalse(byId.getValue("cam_disabled").health.isHealthy)
 
-        assertEquals("Password re-entry needed", byId.getValue("cam_reentry").health.label)
-        assertFalse(byId.getValue("cam_reentry").health.isHealthy)
+            assertEquals("Password re-entry needed", byId.getValue("cam_reentry").health.label)
+            assertFalse(byId.getValue("cam_reentry").health.isHealthy)
 
-        assertEquals("Cry alerts only (no motion)", byId.getValue("cam_cry_only").health.label)
-        assertTrue(byId.getValue("cam_cry_only").health.isHealthy)
+            assertEquals("Cry alerts only (no motion)", byId.getValue("cam_cry_only").health.label)
+            assertTrue(byId.getValue("cam_cry_only").health.isHealthy)
 
-        assertEquals("Motion unsupported · use Tapo Cry", byId.getValue("cam_unsup").health.label)
-        assertFalse(byId.getValue("cam_unsup").health.isHealthy)
+            assertEquals("Motion unsupported · use Tapo Cry", byId.getValue("cam_unsup").health.label)
+            assertFalse(byId.getValue("cam_unsup").health.isHealthy)
 
-        assertEquals("Auth/Clock error: 401", byId.getValue("cam_auth").health.label)
-        assertFalse(byId.getValue("cam_auth").health.isHealthy)
+            assertEquals("Auth/Clock error: 401", byId.getValue("cam_auth").health.label)
+            assertFalse(byId.getValue("cam_auth").health.isHealthy)
 
-        assertEquals("Motion alerts: Paused", byId.getValue("cam_paused").health.label)
-        assertFalse(byId.getValue("cam_paused").health.isHealthy)
+            assertEquals("Motion alerts: Paused", byId.getValue("cam_paused").health.label)
+            assertFalse(byId.getValue("cam_paused").health.isHealthy)
 
-        vm.setCameraEnabled("cam_a", false)
-        delay(30L)
-        assertFalse(testC.cameraRepository.getById("cam_a")!!.enabled)
+            vm.setCameraEnabled("cam_a", false)
+            delay(30L)
+            assertFalse(testC.cameraRepository.getById("cam_a")!!.enabled)
 
-        vm.deleteCamera("cam_paused")
-        delay(30L)
-        assertNull(testC.cameraRepository.getById("cam_paused"))
+            vm.deleteCamera("cam_paused")
+            delay(30L)
+            assertNull(testC.cameraRepository.getById("cam_paused"))
+        } finally {
+            testC.close()
+        }
     }
 }

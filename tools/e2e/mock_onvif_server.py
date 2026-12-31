@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 """
 Host-only Mock ONVIF Camera Server for BabyCam E2E verification.
 Standard-library Python 3 HTTP server (ThreadingHTTPServer) supporting:
   - GetSystemDateAndTime, GetServices & GetCapabilities (trt, tr2, tptz, tev)
   - WS-Security UsernameToken (SHA-1 digest) + HTTP Digest authentication
-  - GetProfiles (HD & SD) & GetStreamUri (configurable RTSP host/port/paths)
-  - GetConfigurationOptions, ContinuousMove, Stop (returns SOAP Fault on ANY preset/home/tour action E2)
-  - PullPoint: CreatePullPointSubscription (SubscriptionReference rewritten to advertised_host:port),
+  - GetProfiles (Tapo C200 3-profile layout: H264 HD, H264 SD, plus lower-bitrate JPEG/MJPEG
+    profile_3 -> stream8) & GetStreamUri (configurable RTSP host/port/paths)
+  - GetConfigurationOptions, ContinuousMove (mirrors Tapo C200 SOAP Fault rejection of
+    <tptz:Timeout> by default), Stop (returns SOAP Fault on ANY preset/home/tour action E2)
+  - PullPoint: CreatePullPointSubscription (mirrors Tapo C200 127.0.0.1 loopback
+    SubscriptionReference by default, verifying verbatim wsa:To on PullMessages),
     PullMessages (PropertyOperation="Initialized" first, then "Changed" IsMotion="true" on trigger),
     Renew, Unsubscribe
   - Test control endpoints:
@@ -112,8 +117,11 @@ class MockOnvifState:
         sd_path: str,
         username: str,
         password: str,
+        jpeg_path: str = "stream8",
         require_digest: bool = False,
         disable_media2: bool = False,
+        tapo_reject_ptz_timeout: bool = True,
+        tapo_loopback_subscription: bool = True,
     ) -> None:
         self.advertised_host = advertised_host
         self.port = port
@@ -121,10 +129,13 @@ class MockOnvifState:
         self.rtsp_port = rtsp_port
         self.hd_path = hd_path.lstrip("/")
         self.sd_path = sd_path.lstrip("/")
+        self.jpeg_path = jpeg_path.lstrip("/")
         self.username = username
         self.password = password
         self.require_digest = require_digest
         self.disable_media2 = disable_media2
+        self.tapo_reject_ptz_timeout = tapo_reject_ptz_timeout
+        self.tapo_loopback_subscription = tapo_loopback_subscription
 
         self.lock = threading.Lock()
         self.cond = threading.Condition(self.lock)
@@ -133,9 +144,12 @@ class MockOnvifState:
         self.valid_nonces: set[str] = set()
 
         self.continuous_move_calls = 0
+        self.ptz_timeout_faults = 0
         self.stop_calls = 0
         self.preset_calls = 0
+        self.jpeg_stream_uri_calls = 0
         self.pull_messages_calls = 0
+        self.loopback_wsa_to_verified = 0
         self.motion_events_sent = 0
 
         self.last_pan = 0.0
@@ -157,18 +171,24 @@ class MockOnvifState:
         with self.lock:
             return {
                 "continuous_move_calls": self.continuous_move_calls,
+                "ptz_timeout_faults": self.ptz_timeout_faults,
                 "stop_calls": self.stop_calls,
                 "preset_calls": self.preset_calls,
+                "jpeg_stream_uri_calls": self.jpeg_stream_uri_calls,
                 "pull_messages_calls": self.pull_messages_calls,
+                "loopback_wsa_to_verified": self.loopback_wsa_to_verified,
                 "motion_events_sent": self.motion_events_sent,
             }
 
     def reset_stats(self) -> None:
         with self.lock:
             self.continuous_move_calls = 0
+            self.ptz_timeout_faults = 0
             self.stop_calls = 0
             self.preset_calls = 0
+            self.jpeg_stream_uri_calls = 0
             self.pull_messages_calls = 0
+            self.loopback_wsa_to_verified = 0
             self.motion_events_sent = 0
             self.global_pending_motion = 0
             for sub in self.subscriptions.values():
@@ -490,7 +510,7 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
         elif action_name == "CreatePullPointSubscription":
             self.handle_create_pullpoint()
         elif action_name == "PullMessages":
-            self.handle_pull_messages(parsed.query, body_child)
+            self.handle_pull_messages(parsed.query, root, body_child)
         elif action_name == "Renew":
             self.handle_renew(parsed.query)
         elif action_name == "Unsubscribe":
@@ -623,6 +643,16 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
           </tr2:PTZ>
         </tr2:Configurations>
       </tr2:Profiles>
+      <tr2:Profiles token="profile_3" fixed="true">
+        <tr2:Name>jpegStream</tr2:Name>
+        <tr2:Configurations>
+          <tr2:VideoEncoder token="ve_jpeg">
+            <tt:Encoding>JPEG</tt:Encoding>
+            <tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution>
+            <tt:RateControl><tt:BitrateLimit>256</tt:BitrateLimit></tt:RateControl>
+          </tr2:VideoEncoder>
+        </tr2:Configurations>
+      </tr2:Profiles>
     </tr2:GetProfilesResponse>"""
         else:
             body = """<trt:GetProfilesResponse>
@@ -648,6 +678,14 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
           <tt:DefaultPTZTimeout>PT2S</tt:DefaultPTZTimeout>
         </tt:PTZConfiguration>
       </trt:Profiles>
+      <trt:Profiles token="profile_3" fixed="true">
+        <tt:Name>jpegStream</tt:Name>
+        <tt:VideoEncoderConfiguration token="ve_jpeg">
+          <tt:Encoding>JPEG</tt:Encoding>
+          <tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution>
+          <tt:RateControl><tt:BitrateLimit>256</tt:BitrateLimit></tt:RateControl>
+        </tt:VideoEncoderConfiguration>
+      </trt:Profiles>
     </trt:GetProfilesResponse>"""
         self.send_text(200, "application/soap+xml; charset=utf-8", soap_envelope(body))
 
@@ -659,7 +697,14 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
                     token = elem.text.strip()
                     break
 
-        stream_path = self.state.sd_path if token == "profile_sd" else self.state.hd_path
+        if token == "profile_3":
+            with self.state.lock:
+                self.state.jpeg_stream_uri_calls += 1
+            stream_path = self.state.jpeg_path
+        elif token == "profile_sd":
+            stream_path = self.state.sd_path
+        else:
+            stream_path = self.state.hd_path
         uri = f"rtsp://{self.state.rtsp_host}:{self.state.rtsp_port}/{stream_path}"
 
         if "media2" in path:
@@ -692,12 +737,24 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
     def handle_continuous_move(self, body_child: Optional[ET.Element]) -> None:
         pan = 0.0
         tilt = 0.0
+        has_timeout = False
         if body_child is not None:
             for elem in body_child.iter():
-                if local_name(elem.tag) == "PanTilt":
+                lname = local_name(elem.tag)
+                if lname == "PanTilt":
                     pan = float(elem.attrib.get("x", "0"))
                     tilt = float(elem.attrib.get("y", "0"))
-                    break
+                elif lname == "Timeout" and (elem.text or "").strip():
+                    has_timeout = True
+        if has_timeout and self.state.tapo_reject_ptz_timeout:
+            with self.state.lock:
+                self.state.ptz_timeout_faults += 1
+            self.send_text(
+                500,
+                "application/soap+xml; charset=utf-8",
+                soap_fault("ter:InvalidArgVal", "Timeout not supported on Tapo C200"),
+            )
+            return
         with self.state.lock:
             self.state.continuous_move_calls += 1
             self.state.last_pan = pan
@@ -719,7 +776,8 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
                 self.state.global_pending_motion = 0
             self.state.subscriptions[sub_id] = sub
 
-        sub_addr = f"http://{self.state.advertised_host}:{self.state.port}/onvif/event_service?Idx={sub_id}"
+        sub_host = "127.0.0.1" if self.state.tapo_loopback_subscription else self.state.advertised_host
+        sub_addr = f"http://{sub_host}:{self.state.port}/onvif/event_service?Idx={sub_id}"
         header = (
             '<wsa:Action s:mustUnderstand="1">'
             "http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionResponse"
@@ -739,7 +797,7 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
         idx = qs.get("Idx", ["0"])[0]
         return self.state.subscriptions.get(idx)
 
-    def handle_pull_messages(self, query: str, body_child: Optional[ET.Element]) -> None:
+    def handle_pull_messages(self, query: str, root: ET.Element, body_child: Optional[ET.Element]) -> None:
         timeout_s = 2.0
         if body_child is not None:
             for elem in body_child.iter():
@@ -747,11 +805,19 @@ class MockOnvifHandler(BaseHTTPRequestHandler):
                     timeout_s = parse_iso_duration_seconds(elem.text, default=2.0)
                     break
 
+        wsa_to = ""
+        for elem in root.iter():
+            if local_name(elem.tag) == "To" and elem.text:
+                wsa_to = elem.text.strip()
+                break
+
         wait_cap_s = min(max(timeout_s, 0.2), 2.0)
         messages_xml: List[str] = []
 
         with self.state.cond:
             self.state.pull_messages_calls += 1
+            if self.state.tapo_loopback_subscription and wsa_to.startswith(f"http://127.0.0.1:{self.state.port}/"):
+                self.state.loopback_wsa_to_verified += 1
             sub = self._get_sub(query)
             if sub is None or not sub.active:
                 self.send_text(
@@ -850,10 +916,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--rtsp-port", type=int, default=int(os.environ.get("MOCK_ONVIF_RTSP_PORT", "8554")))
     parser.add_argument("--hd-path", default=os.environ.get("MOCK_ONVIF_HD_PATH", "cam1_hd"))
     parser.add_argument("--sd-path", default=os.environ.get("MOCK_ONVIF_SD_PATH", "cam1_sd"))
+    parser.add_argument("--jpeg-path", default=os.environ.get("MOCK_ONVIF_JPEG_PATH", "stream8"))
     parser.add_argument("--username", default=os.environ.get("MOCK_ONVIF_USER", "babycam"))
     parser.add_argument("--password", default=os.environ.get("MOCK_ONVIF_PASS", "secret123"))
     parser.add_argument("--require-digest", action="store_true")
     parser.add_argument("--disable-media2", action="store_true")
+    parser.add_argument("--allow-ptz-timeout", action="store_true", help="Disable Tapo C200 <tptz:Timeout> SOAP fault quirk")
+    parser.add_argument("--no-loopback-subscription", action="store_true", help="Disable Tapo C200 127.0.0.1 SubscriptionReference quirk")
     parser.add_argument("--verbose", action="store_true")
     return parser.parse_args()
 
@@ -870,10 +939,13 @@ def main() -> int:
         rtsp_port=args.rtsp_port,
         hd_path=args.hd_path,
         sd_path=args.sd_path,
+        jpeg_path=args.jpeg_path,
         username=args.username,
         password=args.password,
         require_digest=args.require_digest,
         disable_media2=args.disable_media2,
+        tapo_reject_ptz_timeout=not args.allow_ptz_timeout,
+        tapo_loopback_subscription=not args.no_loopback_subscription,
     )
     server.verbose = args.verbose  # type: ignore[attr-defined]
     print(

@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.service
 
 import android.app.ForegroundServiceStartNotAllowedException
@@ -92,6 +97,7 @@ class BabyCamMonitorServiceTest {
 
         controller.destroy()
         assertFalse(service.isHoldingWifiLock())
+        container.close()
     }
 
     @Test
@@ -126,6 +132,7 @@ class BabyCamMonitorServiceTest {
         assertFalse(service.isHoldingCpuWakeLock())
         assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
         controller.destroy()
+        container.close()
     }
 
     @Test

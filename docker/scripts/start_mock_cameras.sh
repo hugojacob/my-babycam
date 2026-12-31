@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 set -euo pipefail
 
 ONVIF_PORT="${MOCK_ONVIF_PORT:-8088}"

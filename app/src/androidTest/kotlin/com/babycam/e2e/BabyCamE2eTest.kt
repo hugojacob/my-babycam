@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.e2e
 
 import android.content.ContentUris
@@ -260,6 +265,8 @@ class BabyCamE2eTest {
         )
         assertTrue("probeCamera failed: ${probeResult.exceptionOrNull()}", probeResult.isSuccess)
         val probe = probeResult.getOrThrow()
+        assertEquals("profile_hd", probe.mainProfileToken)
+        assertEquals("profile_sd", probe.subProfileToken)
         assertEquals("rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_hd", probe.mainStreamUri)
         assertEquals("rtsp://$HOST_ALIAS:$RTSP_PORT/cam1_sd", probe.subStreamUri)
         assertTrue("Expected PTZ supported", probe.ptzSupported)

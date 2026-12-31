@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam
 
 import android.content.Context
@@ -55,6 +60,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -382,7 +388,8 @@ class TestAppContainer(
         ): T = block(null)
     }
 
-    override val database: BabyCamDatabase by lazy { BabyCamDatabase.createInMemory(appContext) }
+    private val databaseLazy = lazy { BabyCamDatabase.createInMemory(appContext) }
+    override val database: BabyCamDatabase by databaseLazy
     val fakeCredentialVault = FakeCredentialVault()
     override val credentialVault: CredentialVault = fakeCredentialVault
 
@@ -477,8 +484,8 @@ class TestAppContainer(
         credentialVault = credentialVault,
         onvifMediaPtzClient = onvifMediaPtzClient,
         monotonicClock = monotonicClock,
-        heartbeatIntervalMs = 100L,
-        deadManTimeoutMs = 250L
+        heartbeatIntervalMs = 250L,
+        deadManTimeoutMs = 800L
     )
 
     override val alertCoordinator: AlertCoordinator = AlertCoordinator(
@@ -505,6 +512,15 @@ class TestAppContainer(
     override val rootEntrypoint: BabyCamRootEntrypoint = PlaceholderBabyCamRootEntrypoint
 
     override fun hasMissingCriticalSetup(): Boolean = missingCriticalSetup
+
+    fun close() {
+        displayMonitor.stop()
+        wakeLauncher.cancelWakeNotificationAndLocks()
+        applicationScope.cancel()
+        if (databaseLazy.isInitialized()) {
+            runCatching { databaseLazy.value.close() }
+        }
+    }
 
     companion object {
         fun defaultNurseryCamera(

@@ -121,7 +121,7 @@ Before implementing `:core:*`, `:app`, and `tools/e2e/`, all 6 major pre-built f
 2. Unclean test exits could leave orphan host processes holding `:8554` / `:8088`, and synthetic `ffmpeg` streams alone do not exercise Tapo `m=application/TP-Link` SDP or `127.0.0.1` `SubscriptionReference` quirks.
 
 ### Approved Guardrails & Enforcement
-- **Zero APK Bundling**: Neither `mediamtx` nor `ffmpeg` appears anywhere in `gradle/libs.versions.toml`, `build.gradle.kts`, `jniLibs`, or `assets`. `tools/e2e/run_e2e_emulator.sh` explicitly asserts `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "ffmpeg|mediamtx|libvlc"` returns zero matches.
+- **Zero APK Bundling**: Neither `mediamtx` nor `ffmpeg` appears anywhere in `gradle/libs.versions.toml`, `build.gradle.kts`, `jniLibs`, or `assets`. The deterministic script `tools/verify_apk_isolation.sh` (invoked by `docker/scripts/run_unit_and_build.sh`, CI, and `tools/e2e/run_e2e_emulator.sh`) inspects both Debug and Release APKs via `unzip -Z1` and enforces zero matches for `ffmpeg`, `mediamtx`, `libvlc`, `libav*`, `libsw*`, or `libx264/265`.
 - **Clean Host Harness**: `tools/e2e/run_e2e_emulator.sh` resolves tools via `command -v` (with `/opt/homebrew/bin` and Android SDK fallbacks), tears down all spawned processes via `trap cleanup EXIT INT TERM`, and pairs real `mediamtx`/`ffmpeg` E2E tests (`BabyCamE2eTest`) with `mock_onvif_server.py` and Tapo-quirk unit fixtures (`tapo_c200_describe.sdp`, `tapo_pullpoint_*.xml`).
 
 ---

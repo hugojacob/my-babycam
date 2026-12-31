@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.ui
 
 import android.content.ComponentName
@@ -85,10 +90,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.LEGACY)
 class BabyCamRobolectricUiTests {
 
     @get:Rule
@@ -125,6 +132,7 @@ class BabyCamRobolectricUiTests {
 
     @After
     fun tearDown() {
+        container.close()
         Dispatchers.resetMain()
     }
 

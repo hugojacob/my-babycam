@@ -36,11 +36,9 @@ Run all commands from the repository root (`/Users/hugodj/work/babycam`):
 # 4. Android Lint & Debug APK assembly
 ./gradlew lintDebug assembleDebug --console=plain
 
-# 5. Build Debug + Release APKs & verify zero GPL / host-only binaries leaked into either APK (R2)
+# 5. Build Debug + Release APKs & run deterministic R2 host/GPL binary isolation check
 ./gradlew assembleDebug assembleRelease --console=plain
-for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
-  unzip -l "$apk" | grep -E "ffmpeg|mediamtx|libvlc" && exit 1 || true
-done
+./tools/verify_apk_isolation.sh
 
 # 6. Full End-to-End Emulator Harness (MediaMTX v1.23.0 + FFmpeg 9.0.2 + mock_onvif_server.py
 #    + connectedDebugAndroidTest across :core:data, :core:streaming, :app + adb system assertions)
@@ -66,10 +64,12 @@ docker compose -f docker/docker-compose.yml --profile mock up mock-cameras
 # Full E2E on macOS (Dockerized mock cameras + test runner -> native macOS AVD on host.docker.internal:5555)
 docker compose -f docker/docker-compose.yml --profile e2e-macos run --rm e2e-runner-macos
 
-# Full 100% Dockerized E2E on Linux /dev/kvm hosts & GitHub Actions CI (Option A)
+# Full 100% Dockerized E2E on Linux /dev/kvm hosts & GitHub Actions CI
 docker compose -f docker/docker-compose.yml --profile e2e-kvm up \
   --abort-on-container-exit --exit-code-from e2e-runner-kvm
 ```
+
+> **Podman on macOS (Apple Silicon):** Replace `docker compose` with `podman compose`. `mock-cameras` runs natively on `arm64`, while `test-runner` uses `linux/amd64` (required by Google's Linux Android SDK `adb`/`aapt2` binaries). If a local Android emulator already occupies `:8554` for gRPC, pass `MOCK_RTSP_HOST_PORT=18554`. For full local `test-runner` runs (including Robolectric/Roborazzi), allocating 6–8 GiB RAM to `podman-machine-default` is recommended (`run_unit_and_build.sh` automatically caps Gradle/Kotlin heap when container RAM is under 6 GiB).
 
 ### GitHub Actions CI (`.github/workflows/ci.yml`)
 - **`build-and-test`**: Runs `test-runner` in Docker, verifies unit/Robolectric/Roborazzi/JaCoCo/Lint, builds & checks R2 isolation on **both** `babycam-debug.apk` and `babycam-release.apk`, and uploads them as workflow artifacts (`babycam-apks`).

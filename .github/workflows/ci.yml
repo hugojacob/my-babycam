@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Hugo Drumond Jacob
+# SPDX-License-Identifier: MIT
 name: BabyCam CI
 
 on:
@@ -86,9 +88,13 @@ jobs:
             babycam-test-runner:local \
             /workspace/docker/scripts/run_unit_and_build.sh
 
+      - name: Restore workspace & Gradle cache ownership for runner
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "${{ github.workspace }}" /tmp/babycam-gradle-cache || true
+
       - name: Stage Debug and Release APKs
         run: |
-          sudo chmod -R a+rX build app/build core || true
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/babycam-debug.apk
           cp app/build/outputs/apk/release/app-release.apk dist/babycam-release.apk
@@ -118,7 +124,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e-emulator:
-    name: Full E2E Emulator Suite (Option A — 100% Docker KVM)
+    name: Full E2E Emulator Suite (Docker KVM)
     runs-on: ubuntu-latest
     needs: build-and-test
     timeout-minutes: 45
@@ -187,7 +193,7 @@ jobs:
           cache-from: type=gha,scope=emulator-kvm
           cache-to: type=gha,mode=max,scope=emulator-kvm
 
-      - name: Run full 100% Dockerized E2E suite (Option A)
+      - name: Run full Dockerized E2E suite
         env:
           CI_GRADLE_CACHE_DIR: /tmp/babycam-gradle-cache
         run: |
@@ -199,14 +205,15 @@ jobs:
             up \
             --no-build \
             --abort-on-container-exit \
-            --exit-code-from e2e-runner-kvm
+            --exit-code-from e2e-runner-kvm \
+            emulator-kvm mock-cameras-kvm e2e-runner-kvm
 
       - name: Collect container logs & androidTest reports
         if: always()
         run: |
           mkdir -p /tmp/e2e-logs
           docker compose -f docker/docker-compose.yml -f docker/docker-compose.ci.yml --profile e2e-kvm logs --no-color > /tmp/e2e-logs/docker-compose.log || true
-          sudo chmod -R a+rX app/build core || true
+          sudo chown -R "$(id -u):$(id -g)" "${{ github.workspace }}" /tmp/babycam-gradle-cache || true
 
       - name: Upload E2E logs and androidTest reports
         if: always()

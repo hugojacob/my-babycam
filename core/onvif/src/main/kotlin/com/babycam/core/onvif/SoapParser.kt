@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Hugo Drumond Jacob
+ * SPDX-License-Identifier: MIT
+ */
+
 package com.babycam.core.onvif
 
 import org.xmlpull.v1.XmlPullParser
@@ -38,7 +43,8 @@ internal object SoapParser {
         val bitrateLimit: Int,
         val hasPtzConfig: Boolean,
         val ptzConfigToken: String?,
-        val hasDefaultPtzTimeout: Boolean
+        val hasDefaultPtzTimeout: Boolean,
+        val videoEncoding: String? = null
     )
 
     data class ParsedPtzOptions(
@@ -486,6 +492,7 @@ internal object SoapParser {
         var width = 0
         var height = 0
         var bitrateLimit = 0
+        var videoEncoding: String? = null
         var hasPtzConfig = false
         var ptzConfigToken: String? = null
         var hasDefaultPtzTimeout = false
@@ -504,6 +511,7 @@ internal object SoapParser {
                         width = 0
                         height = 0
                         bitrateLimit = 0
+                        videoEncoding = null
                         hasPtzConfig = false
                         ptzConfigToken = null
                         hasDefaultPtzTimeout = false
@@ -512,6 +520,9 @@ internal object SoapParser {
                             "VideoEncoderConfiguration", "VideoEncoder" -> {
                                 inVideoEncoder = true
                                 videoEncoderDepth = parser.depth
+                            }
+                            "Encoding" -> if (inVideoEncoder && videoEncoding == null) {
+                                videoEncoding = parser.nextTextSafe().trim().takeIf { it.isNotEmpty() }
                             }
                             "Resolution" -> if (inVideoEncoder) inResolution = true
                             "Width" -> if (inVideoEncoder && inResolution) {
@@ -560,7 +571,8 @@ internal object SoapParser {
                                                 bitrateLimit = bitrateLimit,
                                                 hasPtzConfig = hasPtzConfig,
                                                 ptzConfigToken = ptzConfigToken,
-                                                hasDefaultPtzTimeout = hasDefaultPtzTimeout
+                                                hasDefaultPtzTimeout = hasDefaultPtzTimeout,
+                                                videoEncoding = videoEncoding
                                             )
                                         )
                                     }
