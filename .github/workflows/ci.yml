@@ -205,7 +205,8 @@ jobs:
             up \
             --no-build \
             --abort-on-container-exit \
-            --exit-code-from e2e-runner-kvm
+            --exit-code-from e2e-runner-kvm \
+            emulator-kvm mock-cameras-kvm e2e-runner-kvm
 
       - name: Collect container logs & androidTest reports
         if: always()

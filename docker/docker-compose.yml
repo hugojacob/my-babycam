@@ -12,6 +12,7 @@ services:
       dockerfile: docker/Dockerfile
       target: test-runner
     image: babycam-test-runner:local
+    profiles: ["unit"]
     working_dir: /workspace
     volumes:
       - ..:/workspace
