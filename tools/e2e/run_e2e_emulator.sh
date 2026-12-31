@@ -314,14 +314,10 @@ fi
 wait_for_tcp_port "$MOCK_ONVIF_HOST" "$ONVIF_PORT" 15
 "$PYTHON3_BIN" -c "import urllib.request; assert urllib.request.urlopen('http://${MOCK_ONVIF_HOST}:${ONVIF_PORT}/healthz', timeout=2).status == 200"
 
-# 5. Build debug APK and enforce R2 host-isolation check (zero ffmpeg/mediamtx/libvlc in APK)
-echo "[e2e] Building debug APK & verifying zero GPL/host binaries..."
+# 5. Build debug APK and enforce deterministic R2 host-isolation check
+echo "[e2e] Building debug APK & running R2 APK isolation check..."
 ./gradlew assembleDebug --console=plain
-if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "ffmpeg|mediamtx|libvlc"; then
-  echo "ERROR: Host-only or GPL binary found inside app-debug.apk!" >&2
-  exit 1
-fi
-echo "[e2e] R2 APK isolation check PASSED."
+"$REPO_ROOT/tools/verify_apk_isolation.sh" app/build/outputs/apk/debug/app-debug.apk
 
 # 6. Run Compose UI & E2E instrumentation tests
 echo "[e2e] Running connectedDebugAndroidTest..."

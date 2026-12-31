@@ -36,11 +36,9 @@ Run all commands from the repository root (`/Users/hugodj/work/babycam`):
 # 4. Android Lint & Debug APK assembly
 ./gradlew lintDebug assembleDebug --console=plain
 
-# 5. Build Debug + Release APKs & verify zero GPL / host-only binaries leaked into either APK (R2)
+# 5. Build Debug + Release APKs & run deterministic R2 host/GPL binary isolation check
 ./gradlew assembleDebug assembleRelease --console=plain
-for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
-  unzip -l "$apk" | grep -E "ffmpeg|mediamtx|libvlc" && exit 1 || true
-done
+./tools/verify_apk_isolation.sh
 
 # 6. Full End-to-End Emulator Harness (MediaMTX v1.23.0 + FFmpeg 9.0.2 + mock_onvif_server.py
 #    + connectedDebugAndroidTest across :core:data, :core:streaming, :app + adb system assertions)

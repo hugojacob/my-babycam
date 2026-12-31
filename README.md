@@ -75,8 +75,9 @@ BabyCam streams live RTSP video and audio directly over your home Wi-Fi, wakes t
 # Run all JVM unit, Robolectric, and Roborazzi visual regression tests
 ./gradlew :core:model:test :core:alerts:test :core:onvif:test testDebugUnitTest verifyRoborazziDebug
 
-# Build signed Debug and Release APKs + Lint
+# Build signed Debug and Release APKs, run Lint, and verify R2 APK binary isolation
 ./gradlew lintDebug assembleDebug assembleRelease
+./tools/verify_apk_isolation.sh
 
 # Run full local end-to-end emulator harness (MediaMTX + FFmpeg + mock ONVIF server)
 ./tools/e2e/run_e2e_emulator.sh

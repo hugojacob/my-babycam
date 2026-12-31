@@ -112,10 +112,8 @@ Run the verification suite matching your change (or the Docker `test-runner` for
 ./gradlew :core:model:test :core:alerts:test :core:onvif:test \
   testDebugUnitTest verifyRoborazziDebug lintDebug assembleDebug assembleRelease --console=plain
 
-# R2 APK isolation check on both APKs
-for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
-  unzip -l "$apk" | grep -E "ffmpeg|mediamtx|libvlc" && exit 1 || true
-done
+# R2 APK isolation check on both Debug and Release APKs
+./tools/verify_apk_isolation.sh
 
 # Dockerized verification (matches GitHub Actions CI)
 docker compose -f docker/docker-compose.yml run --rm test-runner
